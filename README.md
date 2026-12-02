@@ -284,6 +284,8 @@
 ### 使用 Docker Compose🐳
 通过docker compose快速启动前后端服务。
 
+> **需要云服务器？** 可以先看看[腾讯云国际站的服务器活动](https://curl.qcloud.com/OFeBt31D)，再按下面的步骤部署。
+
 <details>
   <summary>📒 Windows/Mac用户说明</summary>
 
