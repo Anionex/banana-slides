@@ -2981,6 +2981,8 @@ export const SlidePreview: React.FC = () => {
                         <img
                           src={getImageUrl(page.generated_image_path, page.updated_at)}
                           alt={`Slide ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover rounded"
                         />
                       ) : (

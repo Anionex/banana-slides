@@ -72,6 +72,8 @@ export const SlideCard: React.FC<SlideCardProps> = ({
             <img
               src={imageUrl}
               alt={`Slide ${index + 1}`}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
             {/* 悬停操作 */}
