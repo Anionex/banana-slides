@@ -268,3 +268,104 @@ def test_reanalyze_resets_status(client, stub_submit_task):
     refreshed = ProjectTemplateAsset.query.get(asset_id)
     assert refreshed.analysis_status == 'pending'
     assert refreshed.analysis_error is None
+
+
+def _seed_retained_pdf(client, project_id: str, source_pdf_id: str):
+    """Write a retained template PDF under the app upload folder."""
+    from flask import current_app
+    from pathlib import Path
+
+    pdf_dir = Path(current_app.config['UPLOAD_FOLDER']) / project_id / 'template-pdf'
+    pdf_dir.mkdir(parents=True, exist_ok=True)
+    (pdf_dir / f'{source_pdf_id}.pdf').write_bytes(b'%PDF-1.4\n%%EOF\n')
+
+
+def test_list_template_assets_includes_retained_pdfs(client, stub_submit_task):
+    project_id = _make_project(client)
+    source_pdf_id = str(uuid.uuid4())
+    _seed_retained_pdf(client, project_id, source_pdf_id)
+
+    resp = client.get(f'/api/projects/{project_id}/template-assets')
+    assert resp.status_code == 200
+    retained = resp.get_json()['data']['retained_pdfs']
+    assert any(item['source_pdf_id'] == source_pdf_id for item in retained)
+
+
+def test_resplit_template_pdf_enqueues_split(client, stub_submit_task):
+    project_id = _make_project(client)
+    source_pdf_id = str(uuid.uuid4())
+    _seed_retained_pdf(client, project_id, source_pdf_id)
+
+    resp = client.post(
+        f'/api/projects/{project_id}/template-assets/resplit-pdf',
+        json={'source_pdf_id': source_pdf_id},
+    )
+    assert resp.status_code == 202
+    task_id = resp.get_json()['data']['task_id']
+    assert task_id != source_pdf_id
+
+    from models import Task
+    task = Task.query.get(task_id)
+    assert task.task_type == 'SPLIT_TEMPLATE_PDF'
+    assert task.status == 'PENDING'
+    assert task.get_progress()['source_pdf_id'] == source_pdf_id
+
+    assert any(c['func'] == 'process_template_pdf_split_task' for c in stub_submit_task)
+    call = next(c for c in stub_submit_task if c['func'] == 'process_template_pdf_split_task')
+    assert call['kwargs']['source_pdf_id'] == source_pdf_id
+    assert call['kwargs']['skip_existing_pages'] is True
+
+
+def test_resplit_template_pdf_missing_returns_404(client, stub_submit_task):
+    project_id = _make_project(client)
+    resp = client.post(
+        f'/api/projects/{project_id}/template-assets/resplit-pdf',
+        json={'source_pdf_id': str(uuid.uuid4())},
+    )
+    assert resp.status_code == 404
+    body = resp.get_json()
+    assert body['success'] is False
+    assert body['error']['code'] == 'TEMPLATE_PDF_NOT_FOUND'
+    assert 're-upload' in body['error']['message'].lower()
+
+
+def test_resplit_template_pdf_rejects_concurrent(client, stub_submit_task):
+    from models import Task, db
+
+    project_id = _make_project(client)
+    source_pdf_id = str(uuid.uuid4())
+    _seed_retained_pdf(client, project_id, source_pdf_id)
+
+    active = Task(
+        project_id=project_id,
+        task_type='SPLIT_TEMPLATE_PDF',
+        status='PROCESSING',
+    )
+    active.set_progress({
+        'total': 3,
+        'completed': 1,
+        'failed': 0,
+        'skipped': 0,
+        'created_asset_ids': [],
+        'source_pdf_id': source_pdf_id,
+    })
+    db.session.add(active)
+    db.session.commit()
+
+    resp = client.post(
+        f'/api/projects/{project_id}/template-assets/resplit-pdf',
+        json={'source_pdf_id': source_pdf_id},
+    )
+    assert resp.status_code == 409
+    body = resp.get_json()
+    assert body['error']['code'] == 'SPLIT_IN_PROGRESS'
+    assert body['error']['task_id'] == active.id
+
+
+def test_resplit_template_pdf_requires_source_pdf_id(client, stub_submit_task):
+    project_id = _make_project(client)
+    resp = client.post(
+        f'/api/projects/{project_id}/template-assets/resplit-pdf',
+        json={},
+    )
+    assert resp.status_code == 400

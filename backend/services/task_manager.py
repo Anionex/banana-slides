@@ -2172,18 +2172,26 @@ def _set_task_processing(task_id: str) -> None:
 
 
 def process_template_pdf_split_task(task_id: str, project_id: str,
-                                    pdf_relpath: str, file_service, app):
+                                    pdf_relpath: str, file_service, app,
+                                    source_pdf_id: str = None,
+                                    skip_existing_pages: bool = False):
     """SPLIT_TEMPLATE_PDF — render each page as PNG, import into asset library.
 
     Each successful page becomes a `ProjectTemplateAsset(source='pdf_split')`
     and triggers its own `analyze_template_task`. Per-page failures are kept
     in `progress.failed` but do not abort the whole task.
+
+    ``source_pdf_id`` is the retained PDF file stem (original upload task id).
+    Re-split jobs pass the original stem and ``skip_existing_pages=True`` so
+    already-imported ``(source_pdf_id, source_page_index)`` rows are left alone.
     """
     if app is None:
         raise ValueError('Flask app instance must be provided')
 
     from services.pdf_image_service import pdf_to_page_images
     from services.ai_service import AIService
+
+    pdf_provenance_id = source_pdf_id or task_id
 
     with app.app_context():
         task = Task.query.get(task_id)
@@ -2194,6 +2202,8 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
             _set_task_processing(task_id)
 
             pdf_abs = file_service.get_absolute_path(pdf_relpath)
+            # Scratch dir is always keyed by this job's task_id, never by the
+            # retained PDF stem (which may belong to an earlier upload task).
             output_dir = file_service.get_template_pdf_temp_dir(project_id, task_id)
 
             try:
@@ -2211,7 +2221,23 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
             total = len(renders)
             completed = 0
             failed = 0
+            skipped = 0
             created_asset_ids = []
+
+            existing_pages = set()
+            if skip_existing_pages:
+                existing_pages = {
+                    page_index
+                    for (page_index,) in (
+                        db.session.query(ProjectTemplateAsset.source_page_index)
+                        .filter(
+                            ProjectTemplateAsset.project_id == project_id,
+                            ProjectTemplateAsset.source_pdf_id == pdf_provenance_id,
+                            ProjectTemplateAsset.source_page_index.isnot(None),
+                        )
+                        .all()
+                    )
+                }
 
             # Determine starting sort_order so PDF-imported assets append cleanly
             base_sort = (
@@ -2222,25 +2248,36 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
 
             ai_service = AIService()
 
-            task = Task.query.get(task_id)
-            if task:
-                task.set_progress({
+            def _write_progress(**overrides):
+                task_row = Task.query.get(task_id)
+                if not task_row:
+                    return
+                progress = task_row.get_progress() or {}
+                progress.update({
                     'total': total,
-                    'completed': 0,
-                    'failed': 0,
-                    'created_asset_ids': [],
+                    'completed': completed,
+                    'failed': failed,
+                    'skipped': skipped,
+                    'created_asset_ids': list(created_asset_ids),
+                    'source_pdf_id': pdf_provenance_id,
                 })
+                progress.update(overrides)
+                task_row.set_progress(progress)
                 db.session.commit()
+
+            _write_progress()
 
             for render in renders:
                 page_index = render['index']
+                if page_index in existing_pages:
+                    skipped += 1
+                    _write_progress()
+                    continue
+
                 src_path = render.get('path')
                 if not src_path:
                     failed += 1
-                    task = Task.query.get(task_id)
-                    if task:
-                        task.update_progress(completed=completed, failed=failed)
-                        db.session.commit()
+                    _write_progress()
                     continue
 
                 asset_id = str(uuid.uuid4())
@@ -2254,7 +2291,7 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
                         image_path=image_path,
                         thumb_path=thumb_path,
                         source='pdf_split',
-                        source_pdf_id=task_id,
+                        source_pdf_id=pdf_provenance_id,
                         source_page_index=page_index,
                         analysis_status='pending',
                         sort_order=base_sort + page_index - 1,
@@ -2268,23 +2305,10 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
                                    page_index, exc)
                     db.session.rollback()
                     failed += 1
-                    task = Task.query.get(task_id)
-                    if task:
-                        task.update_progress(completed=completed, failed=failed)
-                        db.session.commit()
+                    _write_progress()
                     continue
 
-                task = Task.query.get(task_id)
-                if task:
-                    progress = task.get_progress()
-                    progress.update({
-                        'total': total,
-                        'completed': completed,
-                        'failed': failed,
-                        'created_asset_ids': list(created_asset_ids),
-                    })
-                    task.set_progress(progress)
-                    db.session.commit()
+                _write_progress()
 
                 # Fire per-asset analyze task. Failure here is non-fatal.
                 try:
@@ -2333,15 +2357,23 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
 
             task = Task.query.get(task_id)
             if task:
-                task.status = 'COMPLETED' if failed < total else 'FAILED'
+                attempted = total - skipped
+                # All-existing re-split is success; otherwise fail only when every
+                # attempted page failed (same rule as first-time upload).
+                if attempted == 0:
+                    task.status = 'COMPLETED'
+                else:
+                    task.status = 'COMPLETED' if failed < attempted else 'FAILED'
                 task.completed_at = datetime.utcnow()
                 task.set_progress({
                     'total': total,
                     'completed': completed,
                     'failed': failed,
+                    'skipped': skipped,
                     'created_asset_ids': created_asset_ids,
+                    'source_pdf_id': pdf_provenance_id,
                 })
-                if failed >= total:
+                if attempted > 0 and failed >= attempted:
                     task.error_message = 'All PDF pages failed to render'
                 db.session.commit()
 

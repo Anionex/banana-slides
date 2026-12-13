@@ -248,3 +248,50 @@ def test_maybe_cleanup_expired_template_pdfs_throttles_repeats(file_service, pro
     )
     assert forced == 1
     assert not second_pdf.exists()
+
+
+def test_resolve_template_pdf_returns_relpath(file_service, project_id):
+    source_pdf_id = str(uuid.uuid4())
+    pdf_path = _write_template_pdf(
+        file_service, project_id, source_pdf_id, age_days=0
+    )
+
+    rel = file_service.resolve_template_pdf(project_id, source_pdf_id)
+    assert rel.endswith(f'{project_id}/template-pdf/{source_pdf_id}.pdf')
+    assert (Path(file_service.upload_folder) / rel) == pdf_path
+
+
+def test_resolve_template_pdf_missing_raises(file_service, project_id):
+    with pytest.raises(FileNotFoundError, match='not found or expired'):
+        file_service.resolve_template_pdf(project_id, str(uuid.uuid4()))
+
+
+def test_resolve_template_pdf_rejects_path_traversal(file_service, project_id):
+    with pytest.raises(ValueError, match='Invalid source_pdf_id'):
+        file_service.resolve_template_pdf(project_id, '../escape')
+
+
+def test_touch_template_pdf_refreshes_mtime(file_service, project_id):
+    source_pdf_id = str(uuid.uuid4())
+    pdf_path = _write_template_pdf(
+        file_service, project_id, source_pdf_id, age_days=3
+    )
+    before = pdf_path.stat().st_mtime
+
+    file_service.touch_template_pdf(project_id, source_pdf_id)
+
+    assert pdf_path.stat().st_mtime >= before
+
+
+def test_list_retained_template_pdfs(file_service, project_id):
+    older_id = str(uuid.uuid4())
+    newer_id = str(uuid.uuid4())
+    _write_template_pdf(file_service, project_id, older_id, age_days=2)
+    _write_template_pdf(file_service, project_id, newer_id, age_days=0.01)
+    # Scratch dir must not appear in the retained list.
+    file_service.get_template_pdf_temp_dir(project_id, str(uuid.uuid4()))
+
+    retained = file_service.list_retained_template_pdfs(project_id)
+    ids = [item['source_pdf_id'] for item in retained]
+    assert ids[0] == newer_id
+    assert set(ids) == {older_id, newer_id}

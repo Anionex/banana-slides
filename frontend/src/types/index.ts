@@ -78,8 +78,16 @@ export interface TemplateAsset {
   user_label: string | null;
   user_edited_analysis: boolean;
   source: 'upload' | 'pdf_split' | 'system_preset';
+  source_pdf_id?: string | null;
+  source_page_index?: number | null;
   sort_order: number;
   referenced_page_ids?: string[];
+}
+
+/** Retained original template PDF still on disk within the 7-day window. */
+export interface RetainedTemplatePdf {
+  source_pdf_id: string;
+  mtime: number;
 }
 
 // 页面

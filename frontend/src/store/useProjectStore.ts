@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Project, TemplateAsset, Task } from '@/types';
+import type { Project, TemplateAsset, Task, RetainedTemplatePdf } from '@/types';
 import * as api from '@/api/endpoints';
 import {
   debounce,
@@ -118,6 +118,7 @@ interface ProjectState {
   isDescriptionStreaming: boolean;
   // 项目模板库（per-page template）
   templateAssets: TemplateAsset[];
+  retainedTemplatePdfs: RetainedTemplatePdf[];
 
   // Actions
   setCurrentProject: (project: Project | null) => void;
@@ -168,6 +169,7 @@ interface ProjectState {
   loadTemplateAssets: (projectId: string) => Promise<TemplateAsset[]>;
   uploadTemplateAsset: (projectId: string, file: File, opts?: { userLabel?: string; bindToPageId?: string }) => Promise<TemplateAsset>;
   uploadTemplatePdf: (projectId: string, file: File) => Promise<string>;
+  resplitTemplatePdf: (projectId: string, sourcePdfId: string) => Promise<string>;
   updateTemplateAsset: (projectId: string, assetId: string, patch: { user_label?: string | null; analysis_json?: TemplateAsset['analysis_json']; analysis_notes?: string | null; sort_order?: number }) => Promise<TemplateAsset>;
   deleteTemplateAsset: (projectId: string, assetId: string) => Promise<string[]>;
   reanalyzeTemplateAsset: (projectId: string, assetId: string) => Promise<string>;
@@ -277,6 +279,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   outlineStreamingProjectIds: [],
   isDescriptionStreaming: false,
   templateAssets: [],
+  retainedTemplatePdfs: [],
 
   // Setters
   setCurrentProject: (project) => set({ currentProject: project }),
@@ -1429,7 +1432,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   loadTemplateAssets: async (projectId) => {
     const response = await api.listTemplateAssets(projectId);
     const assets = response.data?.assets || [];
-    set({ templateAssets: assets });
+    const retainedTemplatePdfs = response.data?.retained_pdfs || [];
+    set({ templateAssets: assets, retainedTemplatePdfs });
     return assets;
   },
 
@@ -1479,6 +1483,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
   uploadTemplatePdf: async (projectId, file) => {
     const response = await api.uploadTemplatePdf(projectId, file);
+    return response.data!.task_id;
+  },
+
+  resplitTemplatePdf: async (projectId, sourcePdfId) => {
+    const response = await api.resplitTemplatePdf(projectId, sourcePdfId);
     return response.data!.task_id;
   },
 

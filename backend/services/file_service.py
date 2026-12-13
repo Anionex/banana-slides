@@ -580,6 +580,72 @@ class FileService:
         if asset_dir.exists():
             shutil.rmtree(asset_dir)
 
+    @staticmethod
+    def _validate_template_pdf_id(source_pdf_id: str) -> str:
+        """Reject path-like stems so PDF lookups stay inside template-pdf/."""
+        value = (source_pdf_id or '').strip()
+        if (
+            not value
+            or '/' in value
+            or '\\' in value
+            or value in ('.', '..')
+            or '..' in value
+        ):
+            raise ValueError('Invalid source_pdf_id')
+        return value
+
+    def get_template_pdf_abs_path(self, project_id: str, source_pdf_id: str) -> Path:
+        """Absolute path for a retained template PDF (may not exist yet)."""
+        safe_id = self._validate_template_pdf_id(source_pdf_id)
+        return self._get_template_pdf_dir(project_id) / f'{safe_id}.pdf'
+
+    def resolve_template_pdf(self, project_id: str, source_pdf_id: str) -> str:
+        """
+        Resolve a retained template PDF to a relative upload path.
+
+        Raises:
+            FileNotFoundError: PDF missing or expired (cleaned up).
+            ValueError: ``source_pdf_id`` is not a safe stem.
+        """
+        dest = self.get_template_pdf_abs_path(project_id, source_pdf_id)
+        if not dest.is_file():
+            raise FileNotFoundError(
+                f'Template PDF not found or expired: {source_pdf_id}'
+            )
+        return dest.relative_to(self.upload_folder).as_posix()
+
+    def touch_template_pdf(self, project_id: str, source_pdf_id: str) -> None:
+        """Refresh mtime so a re-split extends the 7-day retention window."""
+        dest = self.get_template_pdf_abs_path(project_id, source_pdf_id)
+        if not dest.is_file():
+            raise FileNotFoundError(
+                f'Template PDF not found or expired: {source_pdf_id}'
+            )
+        os.utime(dest, None)
+
+    def list_retained_template_pdfs(self, project_id: str) -> list:
+        """
+        List still-on-disk template PDFs for a project.
+
+        Returns:
+            ``[{source_pdf_id, mtime}, ...]`` sorted by mtime descending.
+        """
+        pdf_dir = self._get_template_pdf_dir(project_id)
+        retained = []
+        for pdf_path in pdf_dir.glob('*.pdf'):
+            if not pdf_path.is_file():
+                continue
+            try:
+                mtime = pdf_path.stat().st_mtime
+            except OSError:
+                continue
+            retained.append({
+                'source_pdf_id': pdf_path.stem,
+                'mtime': mtime,
+            })
+        retained.sort(key=lambda item: item['mtime'], reverse=True)
+        return retained
+
     def save_template_pdf(self, file, project_id: str, task_id: str) -> str:
         """
         Save an uploaded template PDF as template-pdf/<task_id>.pdf.
@@ -591,7 +657,8 @@ class FileService:
         original_filename = secure_filename(file.filename or '')
         if '.' in original_filename and original_filename.rsplit('.', 1)[1].lower() != 'pdf':
             raise ValueError("Template PDF must have a .pdf extension")
-        dest = pdf_dir / f"{task_id}.pdf"
+        safe_id = self._validate_template_pdf_id(task_id)
+        dest = pdf_dir / f"{safe_id}.pdf"
         tmp_path = dest.with_name(f".{dest.name}.{uuid.uuid4().hex}.tmp")
         try:
             file.save(str(tmp_path))
@@ -610,7 +677,8 @@ class FileService:
     def get_template_pdf_temp_dir(self, project_id: str, task_id: str) -> Path:
         """Return (and create) the per-task scratch dir for PDF page renders."""
         pdf_dir = self._get_template_pdf_dir(project_id)
-        task_dir = pdf_dir / task_id
+        safe_id = self._validate_template_pdf_id(task_id)
+        task_dir = pdf_dir / safe_id
         task_dir.mkdir(exist_ok=True, parents=True)
         return task_dir
 
@@ -623,7 +691,11 @@ class FileService:
         :meth:`cleanup_expired_template_pdfs` (see spec §4.3).
         """
         import shutil
-        task_dir = self._get_template_pdf_dir(project_id) / task_id
+        try:
+            safe_id = self._validate_template_pdf_id(task_id)
+        except ValueError:
+            return
+        task_dir = self._get_template_pdf_dir(project_id) / safe_id
         if task_dir.exists() and task_dir.is_dir():
             shutil.rmtree(task_dir)
 

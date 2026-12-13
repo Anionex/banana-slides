@@ -74,6 +74,94 @@ def _mark_task_submission_failed(task: Task, exc: Exception) -> None:
     db.session.commit()
 
 
+def _split_progress_seed(source_pdf_id: str) -> dict:
+    return {
+        'total': 0,
+        'completed': 0,
+        'failed': 0,
+        'skipped': 0,
+        'created_asset_ids': [],
+        'source_pdf_id': source_pdf_id,
+    }
+
+
+def _active_split_for_pdf(project_id: str, source_pdf_id: str):
+    """Return an in-flight SPLIT_TEMPLATE_PDF task for this PDF, if any."""
+    active_tasks = (
+        Task.query
+        .filter_by(project_id=project_id, task_type=TASK_SPLIT_TEMPLATE_PDF)
+        .filter(Task.status.in_(('PENDING', 'PROCESSING')))
+        .all()
+    )
+    for task in active_tasks:
+        progress = task.get_progress() or {}
+        progress_pdf_id = progress.get('source_pdf_id') or task.id
+        if progress_pdf_id == source_pdf_id:
+            return task
+    return None
+
+
+def _enqueue_template_pdf_split(
+    *,
+    project_id: str,
+    task: Task,
+    pdf_relpath: str,
+    file_service: FileService,
+    source_pdf_id: str,
+    skip_existing_pages: bool,
+) -> None:
+    """Submit an already-created SPLIT_TEMPLATE_PDF task to the worker pool."""
+    from services.task_manager import (
+        task_manager,
+        process_template_pdf_split_task,
+    )
+
+    app = current_app._get_current_object()
+    try:
+        task_manager.submit_task(
+            task.id,
+            process_template_pdf_split_task,
+            project_id,
+            pdf_relpath,
+            file_service,
+            app,
+            source_pdf_id=source_pdf_id,
+            skip_existing_pages=skip_existing_pages,
+        )
+    except Exception as exc:
+        _mark_task_submission_failed(task, exc)
+        raise
+
+
+def _submit_template_pdf_split(
+    *,
+    project_id: str,
+    pdf_relpath: str,
+    file_service: FileService,
+    source_pdf_id: str,
+    skip_existing_pages: bool,
+) -> str:
+    """Create a SPLIT_TEMPLATE_PDF task and enqueue the shared worker."""
+    task = Task(
+        project_id=project_id,
+        task_type=TASK_SPLIT_TEMPLATE_PDF,
+        status='PENDING',
+    )
+    task.set_progress(_split_progress_seed(source_pdf_id))
+    db.session.add(task)
+    db.session.commit()
+
+    _enqueue_template_pdf_split(
+        project_id=project_id,
+        task=task,
+        pdf_relpath=pdf_relpath,
+        file_service=file_service,
+        source_pdf_id=source_pdf_id,
+        skip_existing_pages=skip_existing_pages,
+    )
+    return task.id
+
+
 def _enqueue_analyze_template(project_id: str, asset_id: str) -> str:
     """Create a task row + submit the analyze background task.
 
@@ -127,8 +215,10 @@ def list_template_assets(project_id: str):
         .options(joinedload(ProjectTemplateAsset.pages_referenced))
         .all()
     )
+    file_service = FileService(current_app.config['UPLOAD_FOLDER'])
     return success_response({
-        'assets': [a.to_dict(include_referenced_pages=True) for a in assets]
+        'assets': [a.to_dict(include_referenced_pages=True) for a in assets],
+        'retained_pdfs': file_service.list_retained_template_pdfs(project_id),
     })
 
 
@@ -215,19 +305,22 @@ def upload_template_pdf(project_id: str):
     if not file.filename:
         return bad_request('No file selected')
 
+    file_service = FileService(current_app.config['UPLOAD_FOLDER'])
+    # Opportunistic TTL sweep for retained template PDFs (spec §4.3).
+    maybe_cleanup_expired_template_pdfs(file_service)
+
+    # Create the task first so the PDF can be saved under template-pdf/<task_id>.pdf
+    # (source_pdf_id == original upload task id).
     task = Task(
         project_id=project_id,
         task_type=TASK_SPLIT_TEMPLATE_PDF,
         status='PENDING',
     )
-    task.set_progress({'total': 0, 'completed': 0, 'failed': 0,
-                       'created_asset_ids': []})
     db.session.add(task)
     db.session.commit()
+    task.set_progress(_split_progress_seed(task.id))
+    db.session.commit()
 
-    file_service = FileService(current_app.config['UPLOAD_FOLDER'])
-    # Opportunistic TTL sweep for retained template PDFs (spec §4.3).
-    maybe_cleanup_expired_template_pdfs(file_service)
     try:
         pdf_relpath = file_service.save_template_pdf(file, project_id, task.id)
     except Exception as exc:
@@ -238,24 +331,77 @@ def upload_template_pdf(project_id: str):
         status_code = 400 if isinstance(exc, ValueError) else 500
         return error_response('UPLOAD_FAILED', str(exc), status_code)
 
-    from services.task_manager import (
-        task_manager,
-        process_template_pdf_split_task,
+    _enqueue_template_pdf_split(
+        project_id=project_id,
+        task=task,
+        pdf_relpath=pdf_relpath,
+        file_service=file_service,
+        source_pdf_id=task.id,
+        skip_existing_pages=False,
     )
-    app = current_app._get_current_object()
-    try:
-        task_manager.submit_task(
-            task.id,
-            process_template_pdf_split_task,
-            project_id,
-            pdf_relpath,
-            file_service,
-            app,
-        )
-    except Exception as exc:
-        _mark_task_submission_failed(task, exc)
-        raise
     return success_response({'task_id': task.id}, status_code=202)
+
+
+@template_assets_bp.route(
+    '/<project_id>/template-assets/resplit-pdf', methods=['POST']
+)
+def resplit_template_pdf(project_id: str):
+    """Re-run PDF → page assets from a retained original within the 7-day window.
+
+    Body: ``{"source_pdf_id": "<original upload task id>"}``.
+    Skips pages that already exist for the same ``source_pdf_id`` (append-missing).
+    """
+    project, err = _project_or_404(project_id)
+    if err:
+        return err
+
+    data = request.get_json(silent=True) or {}
+    source_pdf_id = data.get('source_pdf_id')
+    if not source_pdf_id or not isinstance(source_pdf_id, str):
+        return bad_request("Field 'source_pdf_id' is required")
+
+    file_service = FileService(current_app.config['UPLOAD_FOLDER'])
+    maybe_cleanup_expired_template_pdfs(file_service)
+
+    try:
+        pdf_relpath = file_service.resolve_template_pdf(project_id, source_pdf_id)
+    except ValueError as exc:
+        return bad_request(str(exc))
+    except FileNotFoundError:
+        # Match project convention: missing resources → 404 + named code
+        # (no 410). Message prompts re-upload after expiry cleanup.
+        return error_response(
+            'TEMPLATE_PDF_NOT_FOUND',
+            'Template PDF not found or expired; please re-upload the PDF',
+            404,
+        )
+
+    active = _active_split_for_pdf(project_id, source_pdf_id)
+    if active:
+        return error_response(
+            'SPLIT_IN_PROGRESS',
+            'A split task for this PDF is already running',
+            409,
+            extra={'task_id': active.id},
+        )
+
+    try:
+        file_service.touch_template_pdf(project_id, source_pdf_id)
+    except FileNotFoundError:
+        return error_response(
+            'TEMPLATE_PDF_NOT_FOUND',
+            'Template PDF not found or expired; please re-upload the PDF',
+            404,
+        )
+
+    task_id = _submit_template_pdf_split(
+        project_id=project_id,
+        pdf_relpath=pdf_relpath,
+        file_service=file_service,
+        source_pdf_id=source_pdf_id,
+        skip_existing_pages=True,
+    )
+    return success_response({'task_id': task_id}, status_code=202)
 
 
 @template_assets_bp.route(

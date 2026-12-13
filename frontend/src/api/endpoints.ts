@@ -1,5 +1,5 @@
 import { apiClient, getBaseURL } from './client';
-import type { Project, Task, ApiResponse, CreateProjectRequest, Page, Material, TemplateAsset } from '@/types';
+import type { Project, Task, ApiResponse, CreateProjectRequest, Page, Material, TemplateAsset, RetainedTemplatePdf } from '@/types';
 import type { Settings } from '../types/index';
 
 export type { Material };
@@ -1594,10 +1594,10 @@ export const generateStyleFromContent = async (
  */
 export const listTemplateAssets = async (
   projectId: string
-): Promise<ApiResponse<{ assets: TemplateAsset[] }>> => {
-  const response = await apiClient.get<ApiResponse<{ assets: TemplateAsset[] }>>(
-    `/api/projects/${projectId}/template-assets`
-  );
+): Promise<ApiResponse<{ assets: TemplateAsset[]; retained_pdfs: RetainedTemplatePdf[] }>> => {
+  const response = await apiClient.get<
+    ApiResponse<{ assets: TemplateAsset[]; retained_pdfs: RetainedTemplatePdf[] }>
+  >(`/api/projects/${projectId}/template-assets`);
   return response.data;
 };
 
@@ -1634,6 +1634,20 @@ export const uploadTemplatePdf = async (
   const response = await apiClient.post<ApiResponse<{ task_id: string }>>(
     `/api/projects/${projectId}/template-assets/upload-pdf`,
     formData
+  );
+  return response.data;
+};
+
+/**
+ * 用保留期内的原 PDF 重新拆页（补缺已有页，异步返回 task_id）
+ */
+export const resplitTemplatePdf = async (
+  projectId: string,
+  sourcePdfId: string
+): Promise<ApiResponse<{ task_id: string }>> => {
+  const response = await apiClient.post<ApiResponse<{ task_id: string }>>(
+    `/api/projects/${projectId}/template-assets/resplit-pdf`,
+    { source_pdf_id: sourcePdfId }
   );
   return response.data;
 };
