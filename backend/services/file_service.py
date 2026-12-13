@@ -1,7 +1,9 @@
 """
 File Service - handles all file operations
 """
+import logging
 import os
+import time
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -9,6 +11,15 @@ from werkzeug.utils import secure_filename
 from PIL import Image
 from models import Project
 from models import db
+
+
+logger = logging.getLogger(__name__)
+
+# Spec §4.3: retain original template PDFs for re-split, then age them out.
+TEMPLATE_PDF_RETENTION_DAYS = 7
+# Opportunistic sweeps (e.g. on upload-pdf) skip if a recent pass already ran.
+_TEMPLATE_PDF_CLEANUP_MIN_INTERVAL_SECONDS = 3600
+_last_template_pdf_cleanup_at = 0.0
 
 
 def convert_image_to_rgb(image: Image.Image) -> Image.Image:
@@ -607,13 +618,51 @@ class FileService:
         """
         Remove the per-task PDF page-image scratch directory.
 
-        Does NOT delete the original `<task_id>.pdf`; that is kept 7 days for retry
-        (TODO: scheduled cleanup is out of scope for this PR — see spec §4.3).
+        Does NOT delete the original `<task_id>.pdf`; that is retained for
+        ``TEMPLATE_PDF_RETENTION_DAYS`` and removed by
+        :meth:`cleanup_expired_template_pdfs` (see spec §4.3).
         """
         import shutil
         task_dir = self._get_template_pdf_dir(project_id) / task_id
         if task_dir.exists() and task_dir.is_dir():
             shutil.rmtree(task_dir)
+
+    def cleanup_expired_template_pdfs(
+        self, max_age_days: int = TEMPLATE_PDF_RETENTION_DAYS
+    ) -> int:
+        """
+        Delete retained template PDFs older than ``max_age_days``.
+
+        Scans ``*/template-pdf/*.pdf`` under the upload folder and removes files
+        whose mtime is past the retention window. Never deletes in-progress
+        scratch directories (``template-pdf/<task_id>/``) or non-PDF files.
+
+        Returns:
+            Number of PDF files deleted.
+        """
+        if max_age_days < 0:
+            raise ValueError('max_age_days must be >= 0')
+
+        if not self.upload_folder.exists():
+            return 0
+
+        cutoff = time.time() - (max_age_days * 86400)
+        deleted = 0
+        # Only top-level PDFs in each project's template-pdf dir — never recurse
+        # into per-task scratch dirs named without a .pdf suffix.
+        for pdf_path in self.upload_folder.glob('*/template-pdf/*.pdf'):
+            try:
+                if not pdf_path.is_file():
+                    continue
+                if pdf_path.stat().st_mtime >= cutoff:
+                    continue
+                pdf_path.unlink()
+                deleted += 1
+            except OSError as exc:
+                logger.warning(
+                    'Failed to delete expired template PDF %s: %s', pdf_path, exc
+                )
+        return deleted
 
     # ---------- /Template assets ----------
 
@@ -661,4 +710,37 @@ class FileService:
             return thumb_filepath.relative_to(self.upload_folder).as_posix()
         except Exception:
             return None
-    
+
+
+def maybe_cleanup_expired_template_pdfs(
+    file_service: FileService,
+    max_age_days: int = TEMPLATE_PDF_RETENTION_DAYS,
+    min_interval_seconds: int = _TEMPLATE_PDF_CLEANUP_MIN_INTERVAL_SECONDS,
+    *,
+    force: bool = False,
+) -> int:
+    """
+    Opportunistic wrapper around :meth:`FileService.cleanup_expired_template_pdfs`.
+
+    Skips the scan when a previous pass ran within ``min_interval_seconds``
+    unless ``force`` is set (used by the startup sweep). Failures are logged
+    and swallowed so callers (e.g. upload-pdf) are never blocked.
+    """
+    global _last_template_pdf_cleanup_at
+    now = time.time()
+    if (
+        not force
+        and _last_template_pdf_cleanup_at
+        and (now - _last_template_pdf_cleanup_at) < min_interval_seconds
+    ):
+        return 0
+    try:
+        deleted = file_service.cleanup_expired_template_pdfs(max_age_days=max_age_days)
+    except Exception as exc:  # pragma: no cover - never block the request path
+        logger.warning('Expired template PDF cleanup failed: %s', exc)
+        return 0
+    _last_template_pdf_cleanup_at = now
+    if deleted:
+        logger.info('Cleaned up %s expired template PDF(s)', deleted)
+    return deleted
+

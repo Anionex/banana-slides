@@ -290,7 +290,7 @@ def cleanup_template_pdf_temp(self, project_id: str, task_id: str) -> None:
 
 - 删除 asset:同步删文件
 - 删除 project:cascade 已通过 ORM 实现,文件由 `cleanup_project_files()`(已存在)兜底
-- PDF 拆页中间文件:任务结束立即清理 `:taskId/` 目录;原始 PDF 保留 7 天(后续做"重新拆页"用),用定时任务扫描清理(留接口,本期不实现,加 TODO 注释)
+- PDF 拆页中间文件:任务结束立即清理 `:taskId/` 目录;原始 PDF 保留 7 天(后续做"重新拆页"用)。`FileService.cleanup_expired_template_pdfs` 按 mtime 扫描 `*/template-pdf/*.pdf` 删除过期文件,绝不触碰进行中的 `:taskId/` 临时目录;启动时强制扫一次,`upload-pdf` 上顺带节流触发(不引入 Celery/外部 cron)
 - 缩略图缺失:`thumb_url` 为 null 时前端 fallback 到 `image_url`(已在前端 store 处理)
 
 ---

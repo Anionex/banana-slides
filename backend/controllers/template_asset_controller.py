@@ -15,6 +15,7 @@ from sqlalchemy.orm import joinedload
 
 from models import db, Project, ProjectTemplateAsset, Page, Task
 from services import FileService
+from services.file_service import maybe_cleanup_expired_template_pdfs
 from utils import (
     allowed_file,
     bad_request,
@@ -225,6 +226,8 @@ def upload_template_pdf(project_id: str):
     db.session.commit()
 
     file_service = FileService(current_app.config['UPLOAD_FOLDER'])
+    # Opportunistic TTL sweep for retained template PDFs (spec §4.3).
+    maybe_cleanup_expired_template_pdfs(file_service)
     try:
         pdf_relpath = file_service.save_template_pdf(file, project_id, task.id)
     except Exception as exc:
