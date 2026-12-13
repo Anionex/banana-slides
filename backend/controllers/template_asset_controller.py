@@ -7,6 +7,7 @@ The pre-existing `template_bp` (project-level single-template upload) is left
 untouched as the legacy compatibility layer for decision 7.
 """
 import logging
+import threading
 import uuid
 from datetime import datetime
 
@@ -26,6 +27,21 @@ from utils import (
 
 
 logger = logging.getLogger(__name__)
+
+# Serialize check-then-create for resplit so concurrent requests for the same
+# retained PDF cannot both pass _active_split_for_pdf before either commits.
+_split_admission_guard = threading.Lock()
+_split_admission_locks: dict[tuple[str, str], threading.Lock] = {}
+
+
+def _split_admission_lock(project_id: str, source_pdf_id: str) -> threading.Lock:
+    key = (project_id, source_pdf_id)
+    with _split_admission_guard:
+        lock = _split_admission_locks.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _split_admission_locks[key] = lock
+        return lock
 
 
 template_assets_bp = Blueprint(
@@ -376,32 +392,33 @@ def resplit_template_pdf(project_id: str):
             404,
         )
 
-    active = _active_split_for_pdf(project_id, source_pdf_id)
-    if active:
-        return error_response(
-            'SPLIT_IN_PROGRESS',
-            'A split task for this PDF is already running',
-            409,
-            extra={'task_id': active.id},
-        )
+    with _split_admission_lock(project_id, source_pdf_id):
+        active = _active_split_for_pdf(project_id, source_pdf_id)
+        if active:
+            return error_response(
+                'SPLIT_IN_PROGRESS',
+                'A split task for this PDF is already running',
+                409,
+                extra={'task_id': active.id},
+            )
 
-    try:
-        file_service.touch_template_pdf(project_id, source_pdf_id)
-    except FileNotFoundError:
-        return error_response(
-            'TEMPLATE_PDF_NOT_FOUND',
-            'Template PDF not found or expired; please re-upload the PDF',
-            404,
-        )
+        try:
+            file_service.touch_template_pdf(project_id, source_pdf_id)
+        except FileNotFoundError:
+            return error_response(
+                'TEMPLATE_PDF_NOT_FOUND',
+                'Template PDF not found or expired; please re-upload the PDF',
+                404,
+            )
 
-    task_id = _submit_template_pdf_split(
-        project_id=project_id,
-        pdf_relpath=pdf_relpath,
-        file_service=file_service,
-        source_pdf_id=source_pdf_id,
-        skip_existing_pages=True,
-    )
-    return success_response({'task_id': task_id}, status_code=202)
+        task_id = _submit_template_pdf_split(
+            project_id=project_id,
+            pdf_relpath=pdf_relpath,
+            file_service=file_service,
+            source_pdf_id=source_pdf_id,
+            skip_existing_pages=True,
+        )
+        return success_response({'task_id': task_id}, status_code=202)
 
 
 @template_assets_bp.route(

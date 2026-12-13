@@ -348,12 +348,22 @@ export const TemplateSetupPage: React.FC = () => {
     opts?: { successToast?: boolean }
   ) => {
     if (!projectId) return;
+    const isStillCurrentProject = () =>
+      useProjectStore.getState().currentProject?.id === projectId;
+    const refreshAssetsIfCurrent = async () => {
+      // Mirror uploadTemplateAsset's refreshIfCurrent: never overwrite another
+      // project's global templateAssets / retainedTemplatePdfs after navigate.
+      if (isStillCurrentProject()) {
+        await loadTemplateAssets(projectId);
+      }
+    };
     setPdfProcessing(true);
     try {
       const started = await start();
       setResplittingPdfId(started.sourcePdfId);
       try {
         const task = await pollTemplateTask(started.taskId, projectId);
+        if (!isStillCurrentProject()) return;
         const failed = Number(task.progress?.failed || 0);
         if (failed > 0) {
           setSplitNotice({ sourcePdfId: started.sourcePdfId, failed, kind: 'partial' });
@@ -367,13 +377,20 @@ export const TemplateSetupPage: React.FC = () => {
             show({ message: t('ts.resplitDone'), type: 'success' });
           }
         }
-        await loadTemplateAssets(projectId);
+        await refreshAssetsIfCurrent();
       } catch (pollErr) {
+        const cancelled =
+          pollErr instanceof Error &&
+          pollErr.message.includes('Project changed');
+        // Navigation abort (or project already switched): do not mark failed,
+        // toast, or refresh the previous project's library into the store.
+        if (cancelled || !isStillCurrentProject()) return;
         setSplitNotice({ sourcePdfId: started.sourcePdfId, failed: 0, kind: 'failed' });
-        await loadTemplateAssets(projectId);
+        await refreshAssetsIfCurrent();
         throw pollErr;
       }
     } catch (error) {
+      if (!isStillCurrentProject()) return;
       const code = getApiErrorCode(error);
       if (code === 'TEMPLATE_PDF_NOT_FOUND') {
         setSplitNotice(null);

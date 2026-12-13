@@ -6,7 +6,9 @@ behaviour without waiting on the ThreadPoolExecutor.
 """
 import io
 import json
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from PIL import Image
@@ -360,6 +362,52 @@ def test_resplit_template_pdf_rejects_concurrent(client, stub_submit_task):
     body = resp.get_json()
     assert body['error']['code'] == 'SPLIT_IN_PROGRESS'
     assert body['error']['task_id'] == active.id
+
+
+def test_resplit_template_pdf_serializes_racing_requests(
+    client, app, stub_submit_task
+):
+    """Two simultaneous resplits must yield one 202 and one SPLIT_IN_PROGRESS."""
+    from models import Task, db
+
+    project_id = _make_project(client)
+    source_pdf_id = str(uuid.uuid4())
+    _seed_retained_pdf(client, project_id, source_pdf_id)
+
+    barrier = threading.Barrier(2)
+
+    def race(_):
+        with app.test_client() as requester:
+            # Fail fast instead of hanging the suite if a worker dies pre-wait.
+            barrier.wait(timeout=5)
+            return requester.post(
+                f'/api/projects/{project_id}/template-assets/resplit-pdf',
+                json={'source_pdf_id': source_pdf_id},
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(race, range(2)))
+
+    statuses = sorted(resp.status_code for resp in responses)
+    assert statuses == [202, 409], (
+        f'expected one admit + one conflict, got {statuses}; '
+        f'bodies={[r.get_json() for r in responses]}'
+    )
+    conflict = next(resp for resp in responses if resp.status_code == 409)
+    assert conflict.get_json()['error']['code'] == 'SPLIT_IN_PROGRESS'
+
+    db.session.expire_all()
+    pending = (
+        Task.query
+        .filter_by(project_id=project_id, task_type='SPLIT_TEMPLATE_PDF')
+        .filter(Task.status.in_(('PENDING', 'PROCESSING')))
+        .all()
+    )
+    matching = [
+        task for task in pending
+        if (task.get_progress() or {}).get('source_pdf_id') == source_pdf_id
+    ]
+    assert len(matching) == 1
 
 
 def test_resplit_template_pdf_requires_source_pdf_id(client, stub_submit_task):
