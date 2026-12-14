@@ -6,9 +6,11 @@ Covers:
 - delete_template_asset: removes the asset directory
 - save_template_pdf: validates PDF magic header and writes <task_id>.pdf
 - cleanup_template_pdf_temp: clears the per-task scratch dir but keeps the PDF
+- cleanup_expired_template_pdfs: ages out retained PDFs, leaves scratch dirs alone
 """
 import io
 import os
+import time
 import uuid
 from pathlib import Path
 
@@ -163,3 +165,133 @@ def test_cleanup_template_pdf_temp_removes_only_task_dir(file_service, project_i
     file_service.cleanup_template_pdf_temp(project_id, task_id)
     assert not Path(task_dir).exists()
     assert pdf_path.exists()  # original PDF must be preserved
+
+
+def _write_template_pdf(file_service, project_id: str, task_id: str, *, age_days: float):
+    pdf_dir = Path(file_service._get_template_pdf_dir(project_id))
+    pdf_path = pdf_dir / f'{task_id}.pdf'
+    pdf_path.write_bytes(b'%PDF-1.4 retained\n%%EOF')
+    mtime = time.time() - (age_days * 86400)
+    os.utime(pdf_path, (mtime, mtime))
+    return pdf_path
+
+
+def test_cleanup_expired_template_pdfs_keeps_young_pdfs(file_service, project_id):
+    young = _write_template_pdf(
+        file_service, project_id, str(uuid.uuid4()), age_days=1
+    )
+
+    deleted = file_service.cleanup_expired_template_pdfs(max_age_days=7)
+
+    assert deleted == 0
+    assert young.exists()
+
+
+def test_cleanup_expired_template_pdfs_removes_old_pdfs(file_service, project_id):
+    other_project = str(uuid.uuid4())
+    old = _write_template_pdf(
+        file_service, project_id, str(uuid.uuid4()), age_days=8
+    )
+    young = _write_template_pdf(
+        file_service, other_project, str(uuid.uuid4()), age_days=2
+    )
+
+    deleted = file_service.cleanup_expired_template_pdfs(max_age_days=7)
+
+    assert deleted == 1
+    assert not old.exists()
+    assert young.exists()
+
+
+def test_cleanup_expired_template_pdfs_leaves_scratch_dirs(file_service, project_id):
+    task_id = str(uuid.uuid4())
+    old_pdf = _write_template_pdf(
+        file_service, project_id, task_id, age_days=10
+    )
+    scratch = file_service.get_template_pdf_temp_dir(project_id, task_id)
+    page = Path(scratch) / 'page_1.png'
+    page.write_bytes(_png_bytes())
+    # Age the scratch page too — expiry cleanup must still ignore the dir.
+    old_mtime = time.time() - (10 * 86400)
+    os.utime(page, (old_mtime, old_mtime))
+
+    deleted = file_service.cleanup_expired_template_pdfs(max_age_days=7)
+
+    assert deleted == 1
+    assert not old_pdf.exists()
+    assert Path(scratch).exists()
+    assert page.exists()
+
+
+def test_maybe_cleanup_expired_template_pdfs_throttles_repeats(file_service, project_id):
+    from services import file_service as file_service_mod
+
+    old = _write_template_pdf(
+        file_service, project_id, str(uuid.uuid4()), age_days=9
+    )
+    file_service_mod._last_template_pdf_cleanup_at = 0.0
+
+    first = file_service_mod.maybe_cleanup_expired_template_pdfs(file_service)
+    assert first == 1
+    assert not old.exists()
+
+    # A second aged PDF should not be scanned while the throttle window holds.
+    second_pdf = _write_template_pdf(
+        file_service, project_id, str(uuid.uuid4()), age_days=9
+    )
+    skipped = file_service_mod.maybe_cleanup_expired_template_pdfs(file_service)
+    assert skipped == 0
+    assert second_pdf.exists()
+
+    forced = file_service_mod.maybe_cleanup_expired_template_pdfs(
+        file_service, force=True
+    )
+    assert forced == 1
+    assert not second_pdf.exists()
+
+
+def test_resolve_template_pdf_returns_relpath(file_service, project_id):
+    source_pdf_id = str(uuid.uuid4())
+    pdf_path = _write_template_pdf(
+        file_service, project_id, source_pdf_id, age_days=0
+    )
+
+    rel = file_service.resolve_template_pdf(project_id, source_pdf_id)
+    assert rel.endswith(f'{project_id}/template-pdf/{source_pdf_id}.pdf')
+    assert (Path(file_service.upload_folder) / rel) == pdf_path
+
+
+def test_resolve_template_pdf_missing_raises(file_service, project_id):
+    with pytest.raises(FileNotFoundError, match='not found or expired'):
+        file_service.resolve_template_pdf(project_id, str(uuid.uuid4()))
+
+
+def test_resolve_template_pdf_rejects_path_traversal(file_service, project_id):
+    with pytest.raises(ValueError, match='Invalid source_pdf_id'):
+        file_service.resolve_template_pdf(project_id, '../escape')
+
+
+def test_touch_template_pdf_refreshes_mtime(file_service, project_id):
+    source_pdf_id = str(uuid.uuid4())
+    pdf_path = _write_template_pdf(
+        file_service, project_id, source_pdf_id, age_days=3
+    )
+    before = pdf_path.stat().st_mtime
+
+    file_service.touch_template_pdf(project_id, source_pdf_id)
+
+    assert pdf_path.stat().st_mtime >= before
+
+
+def test_list_retained_template_pdfs(file_service, project_id):
+    older_id = str(uuid.uuid4())
+    newer_id = str(uuid.uuid4())
+    _write_template_pdf(file_service, project_id, older_id, age_days=2)
+    _write_template_pdf(file_service, project_id, newer_id, age_days=0.01)
+    # Scratch dir must not appear in the retained list.
+    file_service.get_template_pdf_temp_dir(project_id, str(uuid.uuid4()))
+
+    retained = file_service.list_retained_template_pdfs(project_id)
+    ids = [item['source_pdf_id'] for item in retained]
+    assert ids[0] == newer_id
+    assert set(ids) == {older_id, newer_id}

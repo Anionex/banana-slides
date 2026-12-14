@@ -107,6 +107,31 @@ export async function listAssets(backend: string, projectId: string) {
   return json.data.assets as any[]
 }
 
+export async function listTemplateAssetsPayload(backend: string, projectId: string) {
+  const { json } = await api(backend, 'GET', `/api/projects/${projectId}/template-assets`)
+  return json.data as { assets: any[]; retained_pdfs?: { source_pdf_id: string; mtime: number }[] }
+}
+
+/** Re-split a retained template PDF. Returns the new split task id. */
+export async function resplitPdf(
+  backend: string,
+  projectId: string,
+  sourcePdfId: string
+): Promise<{ status: number; taskId?: string; code?: string; message?: string }> {
+  const resp = await fetch(`${backend}/api/projects/${projectId}/template-assets/resplit-pdf`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source_pdf_id: sourcePdfId }),
+  })
+  const json = await resp.json().catch(() => ({}))
+  return {
+    status: resp.status,
+    taskId: json?.data?.task_id,
+    code: json?.error?.code,
+    message: json?.error?.message,
+  }
+}
+
 export async function bindPage(
   backend: string,
   projectId: string,

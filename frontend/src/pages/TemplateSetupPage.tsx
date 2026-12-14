@@ -49,6 +49,15 @@ const i18n = {
       labelPlaceholder: '添加标记（可选）',
       delete: '删除',
       reanalyze: '重新解析',
+      resplit: '重新拆页',
+      resplitHint: 'PDF 拆页未完成，可在保留期内从原文件补缺导入',
+      resplitPartial: '有 {{failed}} 页导入失败，可重新拆页补缺',
+      resplitDone: '重新拆页完成',
+      resplitFailed: '重新拆页失败',
+      resplitExpired: '原 PDF 已过期或不存在，请重新上传',
+      resplitBusy: '该 PDF 正在拆页中，请稍后再试',
+      retainedPdf: '保留的 PDF（可重新拆页）',
+      pdfGroup: '来自 PDF · {{count}} 页',
       expand: '展开解析',
       collapse: '收起',
       statusPending: '解析中',
@@ -71,6 +80,8 @@ const i18n = {
       matchDone: '自动匹配完成',
       pageMatchDone: '本页匹配完成',
       matchFailed: '自动匹配失败',
+      pdfSplitFailed: 'PDF 拆页失败',
+      refreshFailed: '模板库更新失败，请刷新页面',
       waitForPages: '页面仍在生成，请等待页面描述完成后再自动匹配',
       waitForDescriptions: '请先完成所有页面描述，再进行自动匹配',
       waitForTemplates: '模板仍在解析，请等待全部解析完成',
@@ -104,6 +115,15 @@ const i18n = {
       labelPlaceholder: 'Add a label (optional)',
       delete: 'Delete',
       reanalyze: 'Re-analyze',
+      resplit: 'Re-split PDF',
+      resplitHint: 'PDF split did not finish; you can import missing pages from the retained file',
+      resplitPartial: '{{failed}} page(s) failed to import — re-split to fill gaps',
+      resplitDone: 'Re-split completed',
+      resplitFailed: 'Re-split failed',
+      resplitExpired: 'Original PDF expired or missing — please re-upload',
+      resplitBusy: 'A split for this PDF is already running',
+      retainedPdf: 'Retained PDF (re-split available)',
+      pdfGroup: 'From PDF · {{count}} page(s)',
       expand: 'Expand analysis',
       collapse: 'Collapse',
       statusPending: 'Analyzing',
@@ -126,6 +146,8 @@ const i18n = {
       matchDone: 'Auto-match completed',
       pageMatchDone: 'Page matched',
       matchFailed: 'Auto-match failed',
+      pdfSplitFailed: 'PDF split failed',
+      refreshFailed: 'Could not refresh the template library. Reload the page.',
       waitForPages: 'Pages are still being generated. Wait for page descriptions before auto-matching',
       waitForDescriptions: 'Complete every page description before auto-matching',
       waitForTemplates: 'Templates are still being analyzed. Wait for all analyses to finish',
@@ -138,6 +160,11 @@ const i18n = {
       templateRef: 'Template #{{num}}',
     },
   },
+};
+
+const getApiErrorCode = (error: unknown): string | undefined => {
+  const data = (error as { response?: { data?: { error?: { code?: string } } } })?.response?.data;
+  return data?.error?.code;
 };
 
 const statusDotClass: Record<TemplateAsset['analysis_status'], string> = {
@@ -165,9 +192,11 @@ export const TemplateSetupPage: React.FC = () => {
     currentProject,
     syncProject,
     templateAssets,
+    retainedTemplatePdfs,
     loadTemplateAssets,
     uploadTemplateAsset,
     uploadTemplatePdf,
+    resplitTemplatePdf,
     updateTemplateAsset,
     deleteTemplateAsset,
     reanalyzeTemplateAsset,
@@ -183,6 +212,12 @@ export const TemplateSetupPage: React.FC = () => {
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [pdfProcessing, setPdfProcessing] = useState(false);
+  const [resplittingPdfId, setResplittingPdfId] = useState<string | null>(null);
+  const [splitNotice, setSplitNotice] = useState<{
+    sourcePdfId: string;
+    failed: number;
+    kind: 'failed' | 'partial';
+  } | null>(null);
   const [expandedAssetId, setExpandedAssetId] = useState<string | null>(null);
   const [pickerPageId, setPickerPageId] = useState<string | null>(null);
   const [styleDraftPageId, setStyleDraftPageId] = useState<string | null>(null);
@@ -198,6 +233,7 @@ export const TemplateSetupPage: React.FC = () => {
     if (!projectId) return;
     if (!currentProject || currentProject.id !== projectId) {
       syncProject(projectId);
+      return;
     }
     loadTemplateAssets(projectId);
   }, [projectId, currentProject?.id]);
@@ -237,7 +273,7 @@ export const TemplateSetupPage: React.FC = () => {
     }
   }, [currentProject?.template_mode, currentProject?.id, projectId, navigate]);
 
-  if (!currentProject) {
+  if (!currentProject || currentProject.id !== projectId) {
     return <Loading fullscreen message={t('ts.loading')} />;
   }
 
@@ -264,6 +300,40 @@ export const TemplateSetupPage: React.FC = () => {
           ? t('ts.needAnalyzedTemplate')
           : null;
 
+  const retainedPdfIds = new Set(retainedTemplatePdfs.map((p) => p.source_pdf_id));
+  const assetsByPdfId = templateAssets.reduce<Record<string, TemplateAsset[]>>((acc, asset) => {
+    if (asset.source === 'pdf_split' && asset.source_pdf_id) {
+      (acc[asset.source_pdf_id] ||= []).push(asset);
+    }
+    return acc;
+  }, {});
+  const orphanRetainedPdfs = retainedTemplatePdfs.filter(
+    (pdf) => pdf.source_pdf_id !== splitNotice?.sourcePdfId && !assetsByPdfId[pdf.source_pdf_id]?.length
+  );
+  const librarySections: Array<
+    | { kind: 'pdf'; sourcePdfId: string; assets: TemplateAsset[]; canResplit: boolean }
+    | { kind: 'uploads'; assets: TemplateAsset[] }
+  > = [];
+  const seenPdfIds = new Set<string>();
+  for (const asset of templateAssets) {
+    if (asset.source === 'pdf_split' && asset.source_pdf_id) {
+      if (seenPdfIds.has(asset.source_pdf_id)) continue;
+      seenPdfIds.add(asset.source_pdf_id);
+      librarySections.push({
+        kind: 'pdf',
+        sourcePdfId: asset.source_pdf_id,
+        assets: assetsByPdfId[asset.source_pdf_id] || [asset],
+        canResplit: retainedPdfIds.has(asset.source_pdf_id) && asset.source_pdf_id !== splitNotice?.sourcePdfId,
+      });
+    }
+  }
+  const uploadOnlyAssets = templateAssets.filter(
+    (asset) => !(asset.source === 'pdf_split' && asset.source_pdf_id)
+  );
+  if (uploadOnlyAssets.length > 0) {
+    librarySections.push({ kind: 'uploads', assets: uploadOnlyAssets });
+  }
+
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -276,20 +346,79 @@ export const TemplateSetupPage: React.FC = () => {
     }
   };
 
+  const runPdfSplitJob = async (
+    start: () => Promise<{ taskId: string; sourcePdfId: string }>,
+    retryId?: string
+  ) => {
+    if (!projectId) return;
+    const isStillCurrentProject = () =>
+      useProjectStore.getState().currentProject?.id === projectId;
+    let started: { taskId: string; sourcePdfId: string } | undefined;
+    let refresh = false;
+    setPdfProcessing(true);
+    setResplittingPdfId(retryId ?? null);
+    try {
+      started = await start();
+      const task = await pollTemplateTask(started.taskId, projectId);
+      if (!isStillCurrentProject()) return;
+      refresh = true;
+      const failed = Number(task.progress?.failed || 0);
+      if (failed > 0) {
+        setSplitNotice({ sourcePdfId: started.sourcePdfId, failed, kind: 'partial' });
+      } else {
+        setSplitNotice(null);
+        if (retryId) show({ message: t('ts.resplitDone'), type: 'success' });
+      }
+    } catch (error) {
+      if (!isStillCurrentProject() || (error instanceof Error && error.message.includes('Project changed'))) return;
+      const code = getApiErrorCode(error);
+      if (code === 'TEMPLATE_PDF_NOT_FOUND') {
+        setSplitNotice(null);
+        refresh = true;
+        show({ message: t('ts.resplitExpired'), type: 'error' });
+      } else if (code === 'SPLIT_IN_PROGRESS') {
+        show({ message: t('ts.resplitBusy'), type: 'error' });
+      } else {
+        if (started) {
+          setSplitNotice({ sourcePdfId: started.sourcePdfId, failed: 0, kind: 'failed' });
+          refresh = true;
+        }
+        show({ message: t(retryId ? 'ts.resplitFailed' : 'ts.pdfSplitFailed'), type: 'error' });
+      }
+    } finally {
+      // A failed library refresh does not change the outcome of the split.
+      if (refresh && isStillCurrentProject()) {
+        try {
+          await loadTemplateAssets(projectId);
+        } catch {
+          if (isStillCurrentProject()) show({ message: t('ts.refreshFailed'), type: 'error' });
+        }
+      }
+      setPdfProcessing(false);
+      setResplittingPdfId(null);
+    }
+  };
+
   const handleUploadPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !projectId) return;
-    setPdfProcessing(true);
-    try {
+    // Upload task_id is also the retained PDF stem / source_pdf_id.
+    await runPdfSplitJob(async () => {
       const taskId = await uploadTemplatePdf(projectId, file);
-      await pollTemplateTask(taskId, projectId);
-      await loadTemplateAssets(projectId);
-    } catch {
-      show({ message: t('ts.matchFailed'), type: 'error' });
-    } finally {
-      setPdfProcessing(false);
-    }
+      return { taskId, sourcePdfId: taskId };
+    });
+  };
+
+  const handleResplitPdf = async (sourcePdfId: string) => {
+    if (!projectId) return;
+    await runPdfSplitJob(
+      async () => {
+        const taskId = await resplitTemplatePdf(projectId, sourcePdfId);
+        return { taskId, sourcePdfId };
+      },
+      sourcePdfId
+    );
   };
 
   const handleDeleteAsset = (assetId: string) => {
@@ -485,10 +614,11 @@ export const TemplateSetupPage: React.FC = () => {
                   variant="secondary"
                   size="sm"
                   icon={<FileUp size={14} />}
-                  loading={pdfProcessing}
+                  loading={pdfProcessing && !resplittingPdfId}
+                  disabled={pdfProcessing}
                   onClick={() => pdfInputRef.current?.click()}
                 >
-                  {pdfProcessing ? t('ts.pdfProcessing') : t('ts.uploadPdf')}
+                  {pdfProcessing && !resplittingPdfId ? t('ts.pdfProcessing') : t('ts.uploadPdf')}
                 </Button>
                 <input
                   ref={imageInputRef}
@@ -507,7 +637,55 @@ export const TemplateSetupPage: React.FC = () => {
               </div>
             </div>
 
-            {templateAssets.length === 0 ? (
+            {splitNotice && retainedPdfIds.has(splitNotice.sourcePdfId) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                <span>
+                  {splitNotice.kind === 'partial'
+                    ? t('ts.resplitPartial', { failed: String(splitNotice.failed) })
+                    : t('ts.resplitHint')}
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<RefreshCw size={14} />}
+                  loading={resplittingPdfId === splitNotice.sourcePdfId}
+                  disabled={pdfProcessing}
+                  onClick={() => handleResplitPdf(splitNotice.sourcePdfId)}
+                >
+                  {t('ts.resplit')}
+                </Button>
+              </div>
+            )}
+
+            {orphanRetainedPdfs.length > 0 && (
+              <div className="space-y-2">
+                {orphanRetainedPdfs.map((pdf) => (
+                  <div
+                    key={pdf.source_pdf_id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-dashed border-gray-300 bg-gray-50 px-3 py-2 dark:border-gray-600 dark:bg-gray-900/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-gray-700 dark:text-gray-200">
+                        {t('ts.retainedPdf')}
+                      </p>
+                      <p className="truncate text-[11px] text-gray-400">{pdf.source_pdf_id}</p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<RefreshCw size={14} />}
+                      loading={resplittingPdfId === pdf.source_pdf_id}
+                      disabled={pdfProcessing}
+                      onClick={() => handleResplitPdf(pdf.source_pdf_id)}
+                    >
+                      {t('ts.resplit')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {templateAssets.length === 0 && retainedTemplatePdfs.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-panel border-2 border-dashed border-gray-200 px-6 py-14 text-center dark:border-gray-700">
                 <LayoutTemplate size={28} className="text-gray-300 dark:text-gray-600" />
                 <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
@@ -517,110 +695,134 @@ export const TemplateSetupPage: React.FC = () => {
                   {t('ts.emptyLibraryHint')}
                 </p>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {templateAssets.map((asset, assetIdx) => {
-                  const expanded = expandedAssetId === asset.id;
-                  const usedCount = usageByAsset[asset.id] || 0;
-                  return (
-                    <div
-                      key={asset.id}
-                      className={cn(
-                        'rounded-card border bg-white transition-all duration-200 dark:bg-background-secondary',
-                        expanded && 'sm:col-span-2',
-                        asset.analysis_status === 'failed'
-                          ? 'border-red-300 dark:border-red-700'
-                          : 'border-gray-200 dark:border-gray-700',
-                        hoveredAssetId === asset.id
-                          ? 'shadow-md ring-2 ring-banana-500 ring-offset-1 dark:ring-offset-gray-900'
-                          : 'hover:shadow-md'
-                      )}
-                    >
-                      <div className="relative overflow-hidden rounded-t-card">
-                        <img
-                          src={getImageUrl(asset.thumb_url || asset.image_url)}
-                          alt={asset.user_label || asset.id}
-                          className="aspect-video w-full object-cover"
-                        />
-                        <span className="absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
-                          #{assetIdx + 1}
-                        </span>
-                        <span
-                          className={cn(
-                            'absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-sm',
-                            statusTextClass[asset.analysis_status]
-                          )}
-                        >
-                          <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass[asset.analysis_status])} />
-                          {t(`ts.status${asset.analysis_status.charAt(0).toUpperCase()}${asset.analysis_status.slice(1)}`)}
-                        </span>
-                        {usedCount > 0 && (
-                          <span className="absolute bottom-2 right-2 rounded-md bg-banana-500/95 px-1.5 py-0.5 text-[10px] font-semibold text-black">
-                            {t('ts.usedByPages', { count: String(usedCount) })}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-0.5 px-2 py-1.5">
-                        <input
-                          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-gray-800 outline-none transition-colors hover:border-gray-200 hover:bg-gray-50 focus:border-banana-500 focus:bg-white dark:text-gray-100 dark:hover:border-gray-700 dark:hover:bg-gray-800 dark:focus:bg-gray-800"
-                          placeholder={t('ts.labelPlaceholder')}
-                          defaultValue={asset.user_label || ''}
-                          onBlur={(e) => {
-                            const v = e.target.value.trim();
-                            if (v !== (asset.user_label || '') && projectId) {
-                              updateTemplateAsset(projectId, asset.id, { user_label: v || null });
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.currentTarget.blur();
-                            }
-                          }}
-                        />
-                        <IconButton
-                          size="sm"
-                          icon={expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                          label={expanded ? t('ts.collapse') : t('ts.expand')}
-                          active={expanded}
-                          onClick={() => setExpandedAssetId(expanded ? null : asset.id)}
-                        />
-                        <IconButton
-                          size="sm"
-                          icon={<RefreshCw size={14} />}
-                          label={t('ts.reanalyze')}
-                          onClick={() => handleReanalyze(asset.id)}
-                        />
-                        <IconButton
-                          size="sm"
-                          variant="danger"
-                          icon={<Trash2 size={14} />}
-                          label={t('ts.delete')}
-                          onClick={() => handleDeleteAsset(asset.id)}
-                        />
-                      </div>
-
-                      {expanded && (
-                        <div className="border-t border-gray-100 px-3 py-3 dark:border-gray-700">
-                          <TemplateAnalysisEditor
-                            asset={asset}
-                            onSave={async (analysis, notes) => {
-                              if (!projectId) return;
-                              await updateTemplateAsset(projectId, asset.id, {
-                                analysis_json: analysis,
-                                analysis_notes: notes,
-                              });
-                              show({ message: t('ts.saved'), type: 'success' });
-                            }}
-                            onReanalyze={() => handleReanalyze(asset.id)}
-                          />
+            ) : templateAssets.length > 0 ? (
+              <div className="space-y-4">
+                {librarySections.map((section) => (
+                    <div key={section.kind === 'pdf' ? section.sourcePdfId : 'uploads'} className="space-y-2">
+                      {section.kind === 'pdf' && section.canResplit && (
+                        <div className="flex items-center justify-between gap-2 px-0.5">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                            {t('ts.pdfGroup', { count: String(section.assets.length) })}
+                          </p>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            icon={<RefreshCw size={14} />}
+                            loading={resplittingPdfId === section.sourcePdfId}
+                            disabled={pdfProcessing}
+                            onClick={() => handleResplitPdf(section.sourcePdfId)}
+                          >
+                            {t('ts.resplit')}
+                          </Button>
                         </div>
                       )}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {section.assets.map((asset) => {
+                          const assetIdx = assetIndexById(asset.id);
+                          const expanded = expandedAssetId === asset.id;
+                          const usedCount = usageByAsset[asset.id] || 0;
+                          return (
+                            <div
+                              key={asset.id}
+                              className={cn(
+                                'rounded-card border bg-white transition-all duration-200 dark:bg-background-secondary',
+                                expanded && 'sm:col-span-2',
+                                asset.analysis_status === 'failed'
+                                  ? 'border-red-300 dark:border-red-700'
+                                  : 'border-gray-200 dark:border-gray-700',
+                                hoveredAssetId === asset.id
+                                  ? 'shadow-md ring-2 ring-banana-500 ring-offset-1 dark:ring-offset-gray-900'
+                                  : 'hover:shadow-md'
+                              )}
+                            >
+                              <div className="relative overflow-hidden rounded-t-card">
+                                <img
+                                  src={getImageUrl(asset.thumb_url || asset.image_url)}
+                                  alt={asset.user_label || asset.id}
+                                  className="aspect-video w-full object-cover"
+                                />
+                                <span className="absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                                  #{assetIdx + 1}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-sm',
+                                    statusTextClass[asset.analysis_status]
+                                  )}
+                                >
+                                  <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass[asset.analysis_status])} />
+                                  {t(`ts.status${asset.analysis_status.charAt(0).toUpperCase()}${asset.analysis_status.slice(1)}`)}
+                                </span>
+                                {usedCount > 0 && (
+                                  <span className="absolute bottom-2 right-2 rounded-md bg-banana-500/95 px-1.5 py-0.5 text-[10px] font-semibold text-black">
+                                    {t('ts.usedByPages', { count: String(usedCount) })}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-0.5 px-2 py-1.5">
+                                <input
+                                  className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-gray-800 outline-none transition-colors hover:border-gray-200 hover:bg-gray-50 focus:border-banana-500 focus:bg-white dark:text-gray-100 dark:hover:border-gray-700 dark:hover:bg-gray-800 dark:focus:bg-gray-800"
+                                  placeholder={t('ts.labelPlaceholder')}
+                                  defaultValue={asset.user_label || ''}
+                                  onBlur={(e) => {
+                                    const v = e.target.value.trim();
+                                    if (v !== (asset.user_label || '') && projectId) {
+                                      updateTemplateAsset(projectId, asset.id, { user_label: v || null });
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                />
+                                <IconButton
+                                  size="sm"
+                                  icon={expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                                  label={expanded ? t('ts.collapse') : t('ts.expand')}
+                                  active={expanded}
+                                  onClick={() => setExpandedAssetId(expanded ? null : asset.id)}
+                                />
+                                <IconButton
+                                  size="sm"
+                                  icon={<RefreshCw size={14} />}
+                                  label={t('ts.reanalyze')}
+                                  onClick={() => handleReanalyze(asset.id)}
+                                />
+                                <IconButton
+                                  size="sm"
+                                  variant="danger"
+                                  icon={<Trash2 size={14} />}
+                                  label={t('ts.delete')}
+                                  onClick={() => handleDeleteAsset(asset.id)}
+                                />
+                              </div>
+
+                              {expanded && (
+                                <div className="border-t border-gray-100 px-3 py-3 dark:border-gray-700">
+                                  <TemplateAnalysisEditor
+                                    asset={asset}
+                                    onSave={async (analysis, notes) => {
+                                      if (!projectId) return;
+                                      await updateTemplateAsset(projectId, asset.id, {
+                                        analysis_json: analysis,
+                                        analysis_notes: notes,
+                                      });
+                                      show({ message: t('ts.saved'), type: 'success' });
+                                    }}
+                                    onReanalyze={() => handleReanalyze(asset.id)}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  );
-                })}
+                ))}
               </div>
-            )}
+            ) : null}
           </section>
 
           {/* 右栏：页面列表 */}

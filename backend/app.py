@@ -460,6 +460,25 @@ def _reconcile_orphaned_tasks_on_startup() -> None:
         )
 
 
+def _cleanup_expired_template_pdfs_on_startup() -> None:
+    """删除超过保留期的模板 PDF（规格 §4.3）。
+
+    与 orphaned-task 对账一样只在真正启动入口调用：不引入 Celery/cron，
+    配合 upload-pdf 上的顺带扫描即可覆盖长期运行的进程。
+    """
+    try:
+        from services.file_service import FileService, maybe_cleanup_expired_template_pdfs
+        with app.app_context():
+            maybe_cleanup_expired_template_pdfs(
+                FileService(app.config['UPLOAD_FOLDER']),
+                force=True,
+            )
+    except Exception as cleanup_error:  # pragma: no cover - never block startup
+        logging.getLogger(__name__).warning(
+            f"Expired template PDF cleanup failed: {cleanup_error}"
+        )
+
+
 def _port_available(port: int) -> bool:
     """检查端口是否可绑定。
 
@@ -550,6 +569,7 @@ if __name__ == '__main__':
 
         if _acquire_instance_lock(app):
             _reconcile_orphaned_tasks_on_startup()
+            _cleanup_expired_template_pdfs_on_startup()
         else:
             logging.getLogger(__name__).warning(
                 "Another backend instance owns this data root; skipped task reconciliation"
@@ -594,6 +614,7 @@ if __name__ == '__main__':
     # Using absolute paths for database, so WSL path issues should not occur
     if _acquire_instance_lock(app) and _port_available(port):
         _reconcile_orphaned_tasks_on_startup()
+        _cleanup_expired_template_pdfs_on_startup()
     else:
         logging.getLogger(__name__).warning(
             f"Port {port} busy or another instance owns the data root; "

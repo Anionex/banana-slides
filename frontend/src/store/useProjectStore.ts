@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Project, TemplateAsset, Task } from '@/types';
+import type { Project, TemplateAsset, Task, RetainedTemplatePdf } from '@/types';
 import * as api from '@/api/endpoints';
 import {
   debounce,
@@ -118,6 +118,7 @@ interface ProjectState {
   isDescriptionStreaming: boolean;
   // 项目模板库（per-page template）
   templateAssets: TemplateAsset[];
+  retainedTemplatePdfs: RetainedTemplatePdf[];
 
   // Actions
   setCurrentProject: (project: Project | null) => void;
@@ -168,6 +169,7 @@ interface ProjectState {
   loadTemplateAssets: (projectId: string) => Promise<TemplateAsset[]>;
   uploadTemplateAsset: (projectId: string, file: File, opts?: { userLabel?: string; bindToPageId?: string }) => Promise<TemplateAsset>;
   uploadTemplatePdf: (projectId: string, file: File) => Promise<string>;
+  resplitTemplatePdf: (projectId: string, sourcePdfId: string) => Promise<string>;
   updateTemplateAsset: (projectId: string, assetId: string, patch: { user_label?: string | null; analysis_json?: TemplateAsset['analysis_json']; analysis_notes?: string | null; sort_order?: number }) => Promise<TemplateAsset>;
   deleteTemplateAsset: (projectId: string, assetId: string) => Promise<string[]>;
   reanalyzeTemplateAsset: (projectId: string, assetId: string) => Promise<string>;
@@ -251,6 +253,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   };
 
   const debouncedFlushPageUpdates = debounce(flushPageUpdates, 1000);
+  let libraryRequest = 0;
 
   const debouncedUpdatePage = (projectId: string, pageId: string, data: any) => {
     const existing = pendingPageUpdates.get(pageId);
@@ -277,9 +280,17 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   outlineStreamingProjectIds: [],
   isDescriptionStreaming: false,
   templateAssets: [],
+  retainedTemplatePdfs: [],
 
   // Setters
-  setCurrentProject: (project) => set({ currentProject: project }),
+  setCurrentProject: (project) => {
+    if (get().currentProject?.id === project?.id) {
+      set({ currentProject: project });
+      return;
+    }
+    libraryRequest++;
+    set({ currentProject: project, templateAssets: [], retainedTemplatePdfs: [] });
+  },
   setGlobalLoading: (loading) => set({ isGlobalLoading: loading }),
   setError: (error) => set({ error }),
 
@@ -346,7 +357,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const project = normalizeProject(projectResponse.data);
 
       if (project) {
-        set({ currentProject: project });
+        get().setCurrentProject(project);
         // 保存到 localStorage
         localStorage.setItem('currentProjectId', project.id!);
       }
@@ -386,7 +397,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           pagesCount: project.pages?.length || 0,
           status: project.status
         });
-        set({ currentProject: project });
+        get().setCurrentProject(project);
         // 确保 localStorage 中保存了项目ID
         localStorage.setItem('currentProjectId', project.id!);
       }
@@ -425,7 +436,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (shouldClearStorage) {
         console.warn('[syncProject] 项目不存在，清除localStorage');
         localStorage.removeItem('currentProjectId');
-        set({ currentProject: null });
+        get().setCurrentProject(null);
       } else {
         set({ error: normalizeErrorMessage(errorMessage) });
       }
@@ -1427,9 +1438,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   // ===== 每页模板（per-page template）=====
 
   loadTemplateAssets: async (projectId) => {
+    if (get().currentProject?.id !== projectId) return [];
+    const request = ++libraryRequest;
     const response = await api.listTemplateAssets(projectId);
+    // An earlier poll must not replace a newer library after a split or navigation.
+    if (request !== libraryRequest || get().currentProject?.id !== projectId) return [];
     const assets = response.data?.assets || [];
-    set({ templateAssets: assets });
+    const retainedTemplatePdfs = response.data?.retained_pdfs || [];
+    set({ templateAssets: assets, retainedTemplatePdfs });
     return assets;
   },
 
@@ -1437,6 +1453,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     const response = await api.uploadTemplateAsset(projectId, file, opts);
     const asset = response.data!.asset;
     const analyzeTaskId = response.data!.analyze_task_id;
+    if (get().currentProject?.id !== projectId) return asset;
     set((state) => ({ templateAssets: [...state.templateAssets, asset] }));
     // 后台轮询解析任务，完成/失败后刷新模板库，避免“解析中”徽章一直停留到手动刷新。
     // 失败也刷新，让 'failed' 状态浮现；用户切走项目后不刷新，避免覆盖新项目的模板库。
@@ -1479,6 +1496,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
 
   uploadTemplatePdf: async (projectId, file) => {
     const response = await api.uploadTemplatePdf(projectId, file);
+    return response.data!.task_id;
+  },
+
+  resplitTemplatePdf: async (projectId, sourcePdfId) => {
+    const response = await api.resplitTemplatePdf(projectId, sourcePdfId);
     return response.data!.task_id;
   },
 
