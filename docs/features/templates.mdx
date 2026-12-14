@@ -29,6 +29,12 @@ After creating a project with **Per-page templates**, you first edit the outline
 - **Upload template**: add a single image directly to the library
 - **Upload PDF**: upload a multi-page PDF (e.g. a brand book or style deck); the system automatically splits it page by page into template images and adds each to the library
 
+### Re-split a PDF
+
+Choose **Re-split PDF** in the library within seven days of uploading. This restores missing or deleted pages and analyzes them again. Existing templates and edits stay intact. If you deleted a template that was assigned to a slide, assign the restored template again.
+
+A successful re-split restarts the seven-day window. After it expires, upload the PDF again. The service removes expired originals at startup or during a later cleanup scan, including files uploaded before the upgrade. Imported template images remain available.
+
 ### AI template analysis
 
 After each template is uploaded, the AI automatically analyzes its visual characteristics (color palette, layout, text regions, image regions, etc.) for use in auto-matching.

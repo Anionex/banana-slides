@@ -908,10 +908,10 @@ export const SlidePreview: React.FC = () => {
 
   // 每页独立模板：加载项目模板库（供转统一模板弹层使用）
   useEffect(() => {
-    if (projectId && currentProject?.template_mode === 'multi') {
+    if (projectId && currentProject?.id === projectId && currentProject.template_mode === 'multi') {
       loadTemplateAssets(projectId);
     }
-  }, [projectId, currentProject?.template_mode, loadTemplateAssets]);
+  }, [projectId, currentProject?.id, currentProject?.template_mode, loadTemplateAssets]);
 
   // 监听警告消息
   const lastWarningRef = React.useRef<string | null>(null);

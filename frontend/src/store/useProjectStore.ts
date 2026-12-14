@@ -253,6 +253,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   };
 
   const debouncedFlushPageUpdates = debounce(flushPageUpdates, 1000);
+  let libraryRequest = 0;
 
   const debouncedUpdatePage = (projectId: string, pageId: string, data: any) => {
     const existing = pendingPageUpdates.get(pageId);
@@ -282,7 +283,14 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   retainedTemplatePdfs: [],
 
   // Setters
-  setCurrentProject: (project) => set({ currentProject: project }),
+  setCurrentProject: (project) => {
+    if (get().currentProject?.id === project?.id) {
+      set({ currentProject: project });
+      return;
+    }
+    libraryRequest++;
+    set({ currentProject: project, templateAssets: [], retainedTemplatePdfs: [] });
+  },
   setGlobalLoading: (loading) => set({ isGlobalLoading: loading }),
   setError: (error) => set({ error }),
 
@@ -349,7 +357,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       const project = normalizeProject(projectResponse.data);
 
       if (project) {
-        set({ currentProject: project });
+        get().setCurrentProject(project);
         // 保存到 localStorage
         localStorage.setItem('currentProjectId', project.id!);
       }
@@ -389,7 +397,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           pagesCount: project.pages?.length || 0,
           status: project.status
         });
-        set({ currentProject: project });
+        get().setCurrentProject(project);
         // 确保 localStorage 中保存了项目ID
         localStorage.setItem('currentProjectId', project.id!);
       }
@@ -428,7 +436,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
       if (shouldClearStorage) {
         console.warn('[syncProject] 项目不存在，清除localStorage');
         localStorage.removeItem('currentProjectId');
-        set({ currentProject: null });
+        get().setCurrentProject(null);
       } else {
         set({ error: normalizeErrorMessage(errorMessage) });
       }
@@ -1430,7 +1438,11 @@ export const useProjectStore = create<ProjectState>((set, get) => {
   // ===== 每页模板（per-page template）=====
 
   loadTemplateAssets: async (projectId) => {
+    if (get().currentProject?.id !== projectId) return [];
+    const request = ++libraryRequest;
     const response = await api.listTemplateAssets(projectId);
+    // An earlier poll must not replace a newer library after a split or navigation.
+    if (request !== libraryRequest || get().currentProject?.id !== projectId) return [];
     const assets = response.data?.assets || [];
     const retainedTemplatePdfs = response.data?.retained_pdfs || [];
     set({ templateAssets: assets, retainedTemplatePdfs });
@@ -1441,6 +1453,7 @@ export const useProjectStore = create<ProjectState>((set, get) => {
     const response = await api.uploadTemplateAsset(projectId, file, opts);
     const asset = response.data!.asset;
     const analyzeTaskId = response.data!.analyze_task_id;
+    if (get().currentProject?.id !== projectId) return asset;
     set((state) => ({ templateAssets: [...state.templateAssets, asset] }));
     // 后台轮询解析任务，完成/失败后刷新模板库，避免“解析中”徽章一直停留到手动刷新。
     // 失败也刷新，让 'failed' 状态浮现；用户切走项目后不刷新，避免覆盖新项目的模板库。

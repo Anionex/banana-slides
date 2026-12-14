@@ -161,7 +161,7 @@ Form: pdf=@file.pdf
 ```
 - 不重新上传;复用 `uploads/:projectId/template-pdf/:source_pdf_id.pdf`
 - 语义:**按页补缺** — 已有 `(source_pdf_id, source_page_index)` 的页跳过,只导入缺失页;新资产仍写原 `source_pdf_id`
-- 成功前刷新 PDF mtime(续 7 天保留);同 PDF 已有 PENDING/PROCESSING 拆页任务 → `409 SPLIT_IN_PROGRESS`
+- 重新拆页成功后刷新 PDF mtime，续期 7 天。按项目加文件锁检查并创建任务，同一 PDF 已有 PENDING/PROCESSING 拆页任务时返回 `409 SPLIT_IN_PROGRESS`。
 - PDF 缺失/过期 → `404 TEMPLATE_PDF_NOT_FOUND`,提示重新上传
 - Response:`{ "task_id": "..." }`(新任务 id ≠ `source_pdf_id`)
 - `GET .../template-assets` 额外返回 `retained_pdfs: [{source_pdf_id, mtime}, ...]` 供前端展示重新拆页入口
@@ -301,7 +301,7 @@ def touch_template_pdf(self, project_id: str, source_pdf_id: str) -> None:
     """刷新 mtime,重新拆页时续 7 天保留。"""
 
 def list_retained_template_pdfs(self, project_id: str) -> list:
-    """列出项目下仍保留的 template-pdf/*.pdf。"""
+    """列出项目下仍在 7 天保留期内的 template-pdf/*.pdf。"""
 
 def cleanup_template_pdf_temp(self, project_id: str, task_id: str) -> None:
     """删除 PDF 拆页的中间 PNG 目录(不删原 PDF)。"""
@@ -311,7 +311,8 @@ def cleanup_template_pdf_temp(self, project_id: str, task_id: str) -> None:
 
 - 删除 asset:同步删文件
 - 删除 project:cascade 已通过 ORM 实现,文件由 `cleanup_project_files()`(已存在)兜底
-- PDF 拆页中间文件:任务结束立即清理本次任务的 `:taskId/` 目录;原始 PDF 保留 7 天供 `resplit-pdf` 补缺导入。`FileService.cleanup_expired_template_pdfs` 按 mtime 扫描 `*/template-pdf/*.pdf` 删除过期文件,绝不触碰进行中的 `:taskId/` 临时目录;启动时强制扫一次,`upload-pdf` / `resplit-pdf` 上顺带节流触发(不引入 Celery/外部 cron)。重新拆页会 `touch` 原 PDF mtime 以续期
+- 拆页任务结束后立即清理本次任务的 `:taskId/` 临时目录。原始 PDF 按 mtime 保留 7 天，模板列表和重新拆页接口都独立校验有效期。
+- 服务启动时扫描一次，上传和重新拆页时每小时最多触发一次扫描。`FileService.cleanup_expired_template_pdfs` 只清理 `*/template-pdf/*.pdf` 中已过期且无进行中拆页任务的原件，跳过临时目录与符号链接。
 - 缩略图缺失:`thumb_url` 为 null 时前端 fallback 到 `image_url`(已在前端 store 处理)
 
 ---

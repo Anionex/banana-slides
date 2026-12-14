@@ -5,7 +5,7 @@
  * 1) TemplateSetupPage file input uploads a real 3-page PDF
  * 2) Split creates 3 assets; original PDF stays; scratch is cleaned
  * 3) Deleting one asset then clicking「重新拆页」restores the missing page
- * 4) After removing the retained PDF, re-split fails with a clear expired toast
+ * 4) If the original expires while the tab is open, show a toast and remove retry
  *
  * Split itself is deterministic (no LLM). Analyze tasks may still enqueue but
  * are not awaited here.
@@ -106,16 +106,46 @@ test('browser PDF upload then re-split from retained original', async ({ page })
 
   await expect(page.getByText(/重新拆页完成|Re-split completed/)).toBeVisible({ timeout: 30000 })
 
-  // Expiry path: remove retained PDF then re-split must fail clearly.
-  fs.unlinkSync(pdfOnDisk)
+  const restored = await listTemplateAssetsPayload(BACKEND_URL, projectId)
+  const survivingIds = afterUpload.assets.filter(a => a.id !== victim.id).map(a => a.id)
+  expect(restored.assets.map(a => a.id)).toEqual(expect.arrayContaining(survivingIds))
+  expect(restored.assets.map(a => a.source_page_index).sort()).toEqual([1, 2, 3])
+
+  // Expire a real file between sweeps, without reloading the tab first.
+  const old = new Date(Date.now() - 8 * 86400 * 1000)
+  fs.utimesSync(pdfOnDisk, old, old)
+  await resplitButton.click()
+  await expect(page.getByText(/原 PDF 已过期或不存在|Original PDF expired or missing/)).toBeVisible()
+  await expect(resplitButton).toHaveCount(0)
   const missing = await resplitPdf(BACKEND_URL, projectId, sourcePdfId)
   expect(missing.status).toBe(404)
   expect(missing.code).toBe('TEMPLATE_PDF_NOT_FOUND')
+  expect((await listTemplateAssetsPayload(BACKEND_URL, projectId)).assets).toHaveLength(3)
 
   await page.reload()
   await page.waitForLoadState('networkidle')
   // Without a retained PDF, the re-split button on the PDF group should be gone.
   await expect(page.getByRole('button', { name: /重新拆页|Re-split PDF/ })).toHaveCount(0)
+})
+
+test('a failed split has a single retry action and does not renew the original', async ({ page }) => {
+  const projectId = await createProject(BACKEND_URL, { multi: true })
+  await page.goto(`${BASE_URL}/project/${projectId}/template-setup`)
+  await page.locator('input[type="file"][accept="application/pdf"]').setInputFiles({
+    name: 'incomplete.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+  })
+  const retry = page.getByRole('button', { name: /重新拆页|Re-split PDF/ })
+  await expect(retry).toHaveCount(1, { timeout: 30000 })
+  const before = await listTemplateAssetsPayload(BACKEND_URL, projectId)
+  expect(before.retained_pdfs).toHaveLength(1)
+  await retry.click()
+  await expect(page.getByText(/重新拆页失败|Re-split failed/)).toBeVisible({ timeout: 30000 })
+  await expect(retry).toHaveCount(1)
+  expect((await listTemplateAssetsPayload(BACKEND_URL, projectId)).retained_pdfs).toEqual(before.retained_pdfs)
+  await page.reload()
+  await expect(retry).toHaveCount(1)
 })
 
 test('API upload + poll still completes for fixture PDF', async () => {

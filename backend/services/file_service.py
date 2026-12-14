@@ -7,10 +7,11 @@ import time
 import uuid
 from pathlib import Path
 from typing import Optional
+from filelock import FileLock, Timeout
+from flask import has_app_context
 from werkzeug.utils import secure_filename
 from PIL import Image
-from models import Project
-from models import db
+from models import Project, Task, db
 
 
 logger = logging.getLogger(__name__)
@@ -599,6 +600,30 @@ class FileService:
         safe_id = self._validate_template_pdf_id(source_pdf_id)
         return self._get_template_pdf_dir(project_id) / f'{safe_id}.pdf'
 
+    def template_pdf_lock(self, project_id: str) -> FileLock:
+        """Serialize split admission and expiry per project across processes."""
+        return FileLock(self._get_template_pdf_dir(project_id) / '.split.lock', timeout=5)
+
+    @staticmethod
+    def active_template_pdf_splits(project_id: str) -> dict:
+        tasks = (
+            Task.query.filter_by(project_id=project_id, task_type='SPLIT_TEMPLATE_PDF')
+            .filter(Task.status.in_(('PENDING', 'PROCESSING')))
+            .all()
+        )
+        return {(task.get_progress().get('source_pdf_id') or task.id): task.id
+                for task in tasks}
+
+    @staticmethod
+    def _retained_pdf_mtime(path: Path, cutoff: float) -> Optional[float]:
+        if path.is_symlink() or not path.is_file():
+            return None
+        try:
+            mtime = path.stat().st_mtime
+        except FileNotFoundError:
+            return None
+        return mtime if mtime >= cutoff else None
+
     def resolve_template_pdf(self, project_id: str, source_pdf_id: str) -> str:
         """
         Resolve a retained template PDF to a relative upload path.
@@ -608,7 +633,8 @@ class FileService:
             ValueError: ``source_pdf_id`` is not a safe stem.
         """
         dest = self.get_template_pdf_abs_path(project_id, source_pdf_id)
-        if not dest.is_file():
+        cutoff = time.time() - TEMPLATE_PDF_RETENTION_DAYS * 86400
+        if self._retained_pdf_mtime(dest, cutoff) is None:
             raise FileNotFoundError(
                 f'Template PDF not found or expired: {source_pdf_id}'
             )
@@ -625,19 +651,17 @@ class FileService:
 
     def list_retained_template_pdfs(self, project_id: str) -> list:
         """
-        List still-on-disk template PDFs for a project.
+        List unexpired template PDFs even when the next sweep is not due yet.
 
         Returns:
             ``[{source_pdf_id, mtime}, ...]`` sorted by mtime descending.
         """
-        pdf_dir = self._get_template_pdf_dir(project_id)
+        pdf_dir = self.upload_folder / project_id / 'template-pdf'
+        cutoff = time.time() - TEMPLATE_PDF_RETENTION_DAYS * 86400
         retained = []
         for pdf_path in pdf_dir.glob('*.pdf'):
-            if not pdf_path.is_file():
-                continue
-            try:
-                mtime = pdf_path.stat().st_mtime
-            except OSError:
+            mtime = self._retained_pdf_mtime(pdf_path, cutoff)
+            if mtime is None:
                 continue
             retained.append({
                 'source_pdf_id': pdf_path.stem,
@@ -720,20 +744,27 @@ class FileService:
 
         cutoff = time.time() - (max_age_days * 86400)
         deleted = 0
-        # Only top-level PDFs in each project's template-pdf dir — never recurse
-        # into per-task scratch dirs named without a .pdf suffix.
-        for pdf_path in self.upload_folder.glob('*/template-pdf/*.pdf'):
-            try:
-                if not pdf_path.is_file():
+        for pdf_dir in self.upload_folder.glob('*/template-pdf'):
+            if pdf_dir.is_symlink() or pdf_dir.parent.is_symlink() or not pdf_dir.is_dir():
+                continue
+            active = None
+            project_id = pdf_dir.parent.name
+            for path in pdf_dir.glob('*.pdf'):
+                try:
+                    if path.is_symlink() or not path.is_file() or path.stat().st_mtime >= cutoff:
+                        continue
+                    # A job admitted just before expiry still needs its source.
+                    # Never wait for a busy project during a sweep.
+                    with self.template_pdf_lock(project_id).acquire(timeout=0):
+                        if active is None:
+                            active = self.active_template_pdf_splits(project_id) if has_app_context() else {}
+                        if path.stem not in active and path.stat().st_mtime < cutoff:
+                            path.unlink()
+                            deleted += 1
+                except (Timeout, FileNotFoundError):
                     continue
-                if pdf_path.stat().st_mtime >= cutoff:
-                    continue
-                pdf_path.unlink()
-                deleted += 1
-            except OSError as exc:
-                logger.warning(
-                    'Failed to delete expired template PDF %s: %s', pdf_path, exc
-                )
+                except OSError as exc:
+                    logger.warning('Failed to delete expired template PDF %s: %s', path, exc)
         return deleted
 
     # ---------- /Template assets ----------

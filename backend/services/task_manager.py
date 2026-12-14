@@ -2206,8 +2206,23 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
             # retained PDF stem (which may belong to an earlier upload task).
             output_dir = file_service.get_template_pdf_temp_dir(project_id, task_id)
 
+            existing_pages = set()
+            if skip_existing_pages:
+                existing_pages = {
+                    page_index
+                    for (page_index,) in (
+                        db.session.query(ProjectTemplateAsset.source_page_index)
+                        .filter(
+                            ProjectTemplateAsset.project_id == project_id,
+                            ProjectTemplateAsset.source_pdf_id == pdf_provenance_id,
+                            ProjectTemplateAsset.source_page_index.isnot(None),
+                        )
+                        .all()
+                    )
+                }
+
             try:
-                renders = pdf_to_page_images(pdf_abs, str(output_dir))
+                renders = pdf_to_page_images(pdf_abs, str(output_dir), skip_pages=existing_pages)
             except ValueError as exc:
                 # E.g. > max_pages — fail the whole task
                 task = Task.query.get(task_id)
@@ -2224,21 +2239,6 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
             skipped = 0
             created_asset_ids = []
 
-            existing_pages = set()
-            if skip_existing_pages:
-                existing_pages = {
-                    page_index
-                    for (page_index,) in (
-                        db.session.query(ProjectTemplateAsset.source_page_index)
-                        .filter(
-                            ProjectTemplateAsset.project_id == project_id,
-                            ProjectTemplateAsset.source_pdf_id == pdf_provenance_id,
-                            ProjectTemplateAsset.source_page_index.isnot(None),
-                        )
-                        .all()
-                    )
-                }
-
             # Determine starting sort_order so PDF-imported assets append cleanly
             base_sort = (
                 db.session.query(func.coalesce(func.max(ProjectTemplateAsset.sort_order), -1))
@@ -2246,9 +2246,9 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
                 .scalar()
             ) + 1
 
-            ai_service = AIService()
+            ai_service = AIService() if any(r.get('path') for r in renders) else None
 
-            def _write_progress(**overrides):
+            def _write_progress():
                 task_row = Task.query.get(task_id)
                 if not task_row:
                     return
@@ -2261,7 +2261,6 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
                     'created_asset_ids': list(created_asset_ids),
                     'source_pdf_id': pdf_provenance_id,
                 })
-                progress.update(overrides)
                 task_row.set_progress(progress)
                 db.session.commit()
 
@@ -2269,9 +2268,8 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
 
             for render in renders:
                 page_index = render['index']
-                if page_index in existing_pages:
+                if render.get('skipped'):
                     skipped += 1
-                    _write_progress()
                     continue
 
                 src_path = render.get('path')
@@ -2375,6 +2373,13 @@ def process_template_pdf_split_task(task_id: str, project_id: str,
                 })
                 if attempted > 0 and failed >= attempted:
                     task.error_message = 'All PDF pages failed to render'
+                if skip_existing_pages and task.status == 'COMPLETED':
+                    # Renew before making the job terminal so a concurrent sweep
+                    # always sees either an active task or the updated mtime.
+                    try:
+                        file_service.touch_template_pdf(project_id, pdf_provenance_id)
+                    except OSError as exc:
+                        logger.warning('Could not renew template PDF %s: %s', pdf_provenance_id, exc)
                 db.session.commit()
 
         except Exception as exc:

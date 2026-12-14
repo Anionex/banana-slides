@@ -81,6 +81,7 @@ const i18n = {
       pageMatchDone: '本页匹配完成',
       matchFailed: '自动匹配失败',
       pdfSplitFailed: 'PDF 拆页失败',
+      refreshFailed: '模板库更新失败，请刷新页面',
       waitForPages: '页面仍在生成，请等待页面描述完成后再自动匹配',
       waitForDescriptions: '请先完成所有页面描述，再进行自动匹配',
       waitForTemplates: '模板仍在解析，请等待全部解析完成',
@@ -146,6 +147,7 @@ const i18n = {
       pageMatchDone: 'Page matched',
       matchFailed: 'Auto-match failed',
       pdfSplitFailed: 'PDF split failed',
+      refreshFailed: 'Could not refresh the template library. Reload the page.',
       waitForPages: 'Pages are still being generated. Wait for page descriptions before auto-matching',
       waitForDescriptions: 'Complete every page description before auto-matching',
       waitForTemplates: 'Templates are still being analyzed. Wait for all analyses to finish',
@@ -231,6 +233,7 @@ export const TemplateSetupPage: React.FC = () => {
     if (!projectId) return;
     if (!currentProject || currentProject.id !== projectId) {
       syncProject(projectId);
+      return;
     }
     loadTemplateAssets(projectId);
   }, [projectId, currentProject?.id]);
@@ -270,7 +273,7 @@ export const TemplateSetupPage: React.FC = () => {
     }
   }, [currentProject?.template_mode, currentProject?.id, projectId, navigate]);
 
-  if (!currentProject) {
+  if (!currentProject || currentProject.id !== projectId) {
     return <Loading fullscreen message={t('ts.loading')} />;
   }
 
@@ -305,7 +308,7 @@ export const TemplateSetupPage: React.FC = () => {
     return acc;
   }, {});
   const orphanRetainedPdfs = retainedTemplatePdfs.filter(
-    (pdf) => !(assetsByPdfId[pdf.source_pdf_id]?.length)
+    (pdf) => pdf.source_pdf_id !== splitNotice?.sourcePdfId && !assetsByPdfId[pdf.source_pdf_id]?.length
   );
   const librarySections: Array<
     | { kind: 'pdf'; sourcePdfId: string; assets: TemplateAsset[]; canResplit: boolean }
@@ -320,7 +323,7 @@ export const TemplateSetupPage: React.FC = () => {
         kind: 'pdf',
         sourcePdfId: asset.source_pdf_id,
         assets: assetsByPdfId[asset.source_pdf_id] || [asset],
-        canResplit: retainedPdfIds.has(asset.source_pdf_id),
+        canResplit: retainedPdfIds.has(asset.source_pdf_id) && asset.source_pdf_id !== splitNotice?.sourcePdfId,
       });
     }
   }
@@ -345,62 +348,52 @@ export const TemplateSetupPage: React.FC = () => {
 
   const runPdfSplitJob = async (
     start: () => Promise<{ taskId: string; sourcePdfId: string }>,
-    opts?: { successToast?: boolean }
+    retryId?: string
   ) => {
     if (!projectId) return;
     const isStillCurrentProject = () =>
       useProjectStore.getState().currentProject?.id === projectId;
-    const refreshAssetsIfCurrent = async () => {
-      // Mirror uploadTemplateAsset's refreshIfCurrent: never overwrite another
-      // project's global templateAssets / retainedTemplatePdfs after navigate.
-      if (isStillCurrentProject()) {
-        await loadTemplateAssets(projectId);
-      }
-    };
+    let started: { taskId: string; sourcePdfId: string } | undefined;
+    let refresh = false;
     setPdfProcessing(true);
+    setResplittingPdfId(retryId ?? null);
     try {
-      const started = await start();
-      setResplittingPdfId(started.sourcePdfId);
-      try {
-        const task = await pollTemplateTask(started.taskId, projectId);
-        if (!isStillCurrentProject()) return;
-        const failed = Number(task.progress?.failed || 0);
-        if (failed > 0) {
-          setSplitNotice({ sourcePdfId: started.sourcePdfId, failed, kind: 'partial' });
-          show({
-            message: t('ts.resplitPartial', { failed: String(failed) }),
-            type: 'error',
-          });
-        } else {
-          setSplitNotice(null);
-          if (opts?.successToast) {
-            show({ message: t('ts.resplitDone'), type: 'success' });
-          }
-        }
-        await refreshAssetsIfCurrent();
-      } catch (pollErr) {
-        const cancelled =
-          pollErr instanceof Error &&
-          pollErr.message.includes('Project changed');
-        // Navigation abort (or project already switched): do not mark failed,
-        // toast, or refresh the previous project's library into the store.
-        if (cancelled || !isStillCurrentProject()) return;
-        setSplitNotice({ sourcePdfId: started.sourcePdfId, failed: 0, kind: 'failed' });
-        await refreshAssetsIfCurrent();
-        throw pollErr;
+      started = await start();
+      const task = await pollTemplateTask(started.taskId, projectId);
+      if (!isStillCurrentProject()) return;
+      refresh = true;
+      const failed = Number(task.progress?.failed || 0);
+      if (failed > 0) {
+        setSplitNotice({ sourcePdfId: started.sourcePdfId, failed, kind: 'partial' });
+      } else {
+        setSplitNotice(null);
+        if (retryId) show({ message: t('ts.resplitDone'), type: 'success' });
       }
     } catch (error) {
-      if (!isStillCurrentProject()) return;
+      if (!isStillCurrentProject() || (error instanceof Error && error.message.includes('Project changed'))) return;
       const code = getApiErrorCode(error);
       if (code === 'TEMPLATE_PDF_NOT_FOUND') {
         setSplitNotice(null);
+        refresh = true;
         show({ message: t('ts.resplitExpired'), type: 'error' });
       } else if (code === 'SPLIT_IN_PROGRESS') {
         show({ message: t('ts.resplitBusy'), type: 'error' });
       } else {
-        show({ message: t('ts.pdfSplitFailed'), type: 'error' });
+        if (started) {
+          setSplitNotice({ sourcePdfId: started.sourcePdfId, failed: 0, kind: 'failed' });
+          refresh = true;
+        }
+        show({ message: t(retryId ? 'ts.resplitFailed' : 'ts.pdfSplitFailed'), type: 'error' });
       }
     } finally {
+      // A failed library refresh does not change the outcome of the split.
+      if (refresh && isStillCurrentProject()) {
+        try {
+          await loadTemplateAssets(projectId);
+        } catch {
+          if (isStillCurrentProject()) show({ message: t('ts.refreshFailed'), type: 'error' });
+        }
+      }
       setPdfProcessing(false);
       setResplittingPdfId(null);
     }
@@ -424,7 +417,7 @@ export const TemplateSetupPage: React.FC = () => {
         const taskId = await resplitTemplatePdf(projectId, sourcePdfId);
         return { taskId, sourcePdfId };
       },
-      { successToast: true }
+      sourcePdfId
     );
   };
 
@@ -621,10 +614,11 @@ export const TemplateSetupPage: React.FC = () => {
                   variant="secondary"
                   size="sm"
                   icon={<FileUp size={14} />}
-                  loading={pdfProcessing}
+                  loading={pdfProcessing && !resplittingPdfId}
+                  disabled={pdfProcessing}
                   onClick={() => pdfInputRef.current?.click()}
                 >
-                  {pdfProcessing ? t('ts.pdfProcessing') : t('ts.uploadPdf')}
+                  {pdfProcessing && !resplittingPdfId ? t('ts.pdfProcessing') : t('ts.uploadPdf')}
                 </Button>
                 <input
                   ref={imageInputRef}
@@ -691,7 +685,7 @@ export const TemplateSetupPage: React.FC = () => {
               </div>
             )}
 
-            {templateAssets.length === 0 && orphanRetainedPdfs.length === 0 ? (
+            {templateAssets.length === 0 && retainedTemplatePdfs.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-panel border-2 border-dashed border-gray-200 px-6 py-14 text-center dark:border-gray-700">
                 <LayoutTemplate size={28} className="text-gray-300 dark:text-gray-600" />
                 <p className="text-sm font-medium text-gray-600 dark:text-gray-300">

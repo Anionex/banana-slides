@@ -468,10 +468,11 @@ def _cleanup_expired_template_pdfs_on_startup() -> None:
     """
     try:
         from services.file_service import FileService, maybe_cleanup_expired_template_pdfs
-        maybe_cleanup_expired_template_pdfs(
-            FileService(app.config['UPLOAD_FOLDER']),
-            force=True,
-        )
+        with app.app_context():
+            maybe_cleanup_expired_template_pdfs(
+                FileService(app.config['UPLOAD_FOLDER']),
+                force=True,
+            )
     except Exception as cleanup_error:  # pragma: no cover - never block startup
         logging.getLogger(__name__).warning(
             f"Expired template PDF cleanup failed: {cleanup_error}"

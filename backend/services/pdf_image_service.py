@@ -14,11 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 def pdf_to_page_images(pdf_path: str, output_dir: str, dpi: int = 150,
-                       max_pages: int = 50) -> List[dict]:
+                       max_pages: int = 50, *, skip_pages: Optional[set[int]] = None) -> List[dict]:
     """Render every page of *pdf_path* as a PNG inside *output_dir*.
 
     Returns a list of `{"index": <1-based>, "path": <abs str | None>, "error": <str?>}`.
-    Failed pages keep their index so the caller can map results 1-to-1.
+    Failed and skipped pages keep their index so the caller can map results 1-to-1.
     """
     doc = fitz.open(pdf_path)
     try:
@@ -34,11 +34,14 @@ def pdf_to_page_images(pdf_path: str, output_dir: str, dpi: int = 150,
         matrix = fitz.Matrix(zoom, zoom)
 
         results: List[dict] = []
-        for i, page in enumerate(doc):
+        for i in range(len(doc)):
             page_no = i + 1
+            if skip_pages and page_no in skip_pages:
+                results.append({"index": page_no, "path": None, "skipped": True})
+                continue
             out_path = out_dir / f"page_{page_no}.png"
             try:
-                pix = page.get_pixmap(matrix=matrix, alpha=False)
+                pix = doc[i].get_pixmap(matrix=matrix, alpha=False)
                 pix.save(str(out_path))
                 results.append({"index": page_no, "path": str(out_path)})
             except Exception as exc:

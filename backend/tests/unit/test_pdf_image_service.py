@@ -36,6 +36,17 @@ def test_pdf_to_page_images_renders_each_page(tmp_path):
             assert img.width > 0
 
 
+def test_pdf_to_page_images_skips_rendering_existing_pages(tmp_path):
+    from services.pdf_image_service import pdf_to_page_images
+    pdf_path = tmp_path / 'sample.pdf'
+    _make_pdf(pdf_path)
+    out = tmp_path / 'pages'
+    results = pdf_to_page_images(str(pdf_path), str(out), skip_pages={1, 3})
+    assert [row['index'] for row in results] == [1, 2, 3]
+    assert [row['index'] for row in results if row.get('skipped')] == [1, 3]
+    assert list(out.iterdir()) == [out / 'page_2.png']
+
+
 def test_pdf_to_page_images_rejects_too_many_pages(tmp_path):
     from services.pdf_image_service import pdf_to_page_images
     pdf_path = tmp_path / 'big.pdf'

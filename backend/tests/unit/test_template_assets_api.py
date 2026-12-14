@@ -6,7 +6,9 @@ behaviour without waiting on the ThreadPoolExecutor.
 """
 import io
 import json
+import os
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -279,7 +281,76 @@ def _seed_retained_pdf(client, project_id: str, source_pdf_id: str):
 
     pdf_dir = Path(current_app.config['UPLOAD_FOLDER']) / project_id / 'template-pdf'
     pdf_dir.mkdir(parents=True, exist_ok=True)
-    (pdf_dir / f'{source_pdf_id}.pdf').write_bytes(b'%PDF-1.4\n%%EOF\n')
+    path = pdf_dir / f'{source_pdf_id}.pdf'
+    path.write_bytes(b'%PDF-1.4\n%%EOF\n')
+    return path
+
+
+def test_expired_template_pdf_cannot_be_revived_between_sweeps(client, stub_submit_task, monkeypatch):
+    from services import file_service
+
+    project_id = _make_project(client)
+    pdf_id = str(uuid.uuid4())
+    path = _seed_retained_pdf(client, project_id, pdf_id)
+    old = time.time() - 8 * 86400
+    os.utime(path, (old, old))
+    monkeypatch.setattr(file_service, '_last_template_pdf_cleanup_at', time.time())
+    url = f'/api/projects/{project_id}/template-assets'
+    assert client.get(url).get_json()['data']['retained_pdfs'] == []
+    response = client.post(f'{url}/resplit-pdf', json={'source_pdf_id': pdf_id})
+    assert response.status_code == 404
+    assert response.get_json()['error']['code'] == 'TEMPLATE_PDF_NOT_FOUND'
+    assert not stub_submit_task
+    assert path.stat().st_mtime == pytest.approx(old, abs=0.01)
+
+
+def test_failed_resplit_submission_does_not_renew_pdf(client, monkeypatch):
+    from services import task_manager as tm
+
+    project_id = _make_project(client)
+    pdf_id = str(uuid.uuid4())
+    path = _seed_retained_pdf(client, project_id, pdf_id)
+    old = time.time() - 2 * 86400
+    os.utime(path, (old, old))
+
+    def fail_submit(*args, **kwargs):
+        raise RuntimeError('executor stopped')
+
+    monkeypatch.setattr(tm.task_manager, 'submit_task', fail_submit)
+    with pytest.raises(RuntimeError, match='executor stopped'):
+        client.post(f'/api/projects/{project_id}/template-assets/resplit-pdf',
+                    json={'source_pdf_id': pdf_id})
+    assert path.stat().st_mtime == pytest.approx(old, abs=0.01)
+
+
+def test_resplit_matches_pdf_id_before_checking_active_task(client, stub_submit_task):
+    project_id = _make_project(client)
+    pdf_id = str(uuid.uuid4())
+    _seed_retained_pdf(client, project_id, pdf_id)
+    url = f'/api/projects/{project_id}/template-assets/resplit-pdf'
+    assert client.post(url, json={'source_pdf_id': pdf_id}).status_code == 202
+    assert client.post(url, json={'source_pdf_id': f' {pdf_id} '}).status_code == 409
+    assert len(stub_submit_task) == 1
+
+
+def test_sweep_keeps_pdf_for_admitted_resplit_until_terminal(client, app, stub_submit_task):
+    from models import Task, db
+    from services.file_service import FileService
+
+    project_id = _make_project(client)
+    pdf_id = str(uuid.uuid4())
+    path = _seed_retained_pdf(client, project_id, pdf_id)
+    response = client.post(f'/api/projects/{project_id}/template-assets/resplit-pdf',
+                           json={'source_pdf_id': pdf_id})
+    task = db.session.get(Task, response.get_json()['data']['task_id'])
+    service = FileService(app.config['UPLOAD_FOLDER'])
+    old = time.time() - 8 * 86400
+    os.utime(path, (old, old))
+    for status in ('PENDING', 'PROCESSING', 'FAILED'):
+        task.status = status
+        db.session.commit()
+        service.cleanup_expired_template_pdfs()
+        assert path.exists() == (status != 'FAILED')
 
 
 def test_list_template_assets_includes_retained_pdfs(client, stub_submit_task):

@@ -22,11 +22,12 @@ vi.mock('@/api/endpoints', () => ({
   exportPPTX: vi.fn(),
   exportPDF: vi.fn(),
   uploadTemplateAsset: vi.fn(),
+  listTemplateAssets: vi.fn(),
   deleteTemplateAsset: vi.fn(),
   generateOutlineStream: vi.fn(),
 }))
 
-import { deleteTemplateAsset, uploadTemplateAsset, generateOutlineStream } from '@/api/endpoints'
+import { deleteTemplateAsset, listTemplateAssets, uploadTemplateAsset, generateOutlineStream } from '@/api/endpoints'
 
 describe('useProjectStore', () => {
   beforeEach(() => {
@@ -130,6 +131,51 @@ describe('useProjectStore', () => {
       const updatedPage = result.current.currentProject?.pages.find(p => p.id === 'page-1')
       expect(updatedPage?.outline_content?.title).toBe('Updated Page 1')
     })
+  })
+
+  it('keeps only the current project library when an earlier refresh finishes late', async () => {
+    const store = useProjectStore.getState()
+    const library = (id: string) => ({
+      data: { assets: [{ id }], retained_pdfs: [{ source_pdf_id: id, mtime: 1 }] },
+    })
+    let finish!: () => void
+    vi.mocked(listTemplateAssets)
+      .mockResolvedValueOnce(library('a') as any)
+      .mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve(library('a') as any)
+      }))
+      .mockResolvedValueOnce(library('b') as any)
+    store.setCurrentProject({ id: 'a', pages: [] } as any)
+    await store.loadTemplateAssets('a')
+    const pending = store.loadTemplateAssets('a')
+    store.setCurrentProject({ id: 'b', pages: [] } as any)
+    const duringSwitch = useProjectStore.getState()
+    await store.loadTemplateAssets('b')
+    finish()
+    await pending
+    expect(useProjectStore.getState().templateAssets).toEqual([{ id: 'b' }])
+    expect(useProjectStore.getState().retainedTemplatePdfs).toEqual(library('b').data.retained_pdfs)
+    expect(duringSwitch.templateAssets).toEqual([])
+    expect(duringSwitch.retainedTemplatePdfs).toEqual([])
+  })
+
+  it('keeps the new library if a pre-split poll returns last', async () => {
+    const store = useProjectStore.getState()
+    store.setCurrentProject({ id: 'a', pages: [] } as any)
+    let finishPoll!: () => void
+    vi.mocked(listTemplateAssets)
+      .mockImplementationOnce(() => new Promise(resolve => {
+        finishPoll = () => resolve({ success: true, data: { assets: [], retained_pdfs: [] } })
+      }))
+      .mockResolvedValueOnce({
+        success: true,
+        data: { assets: [], retained_pdfs: [{ source_pdf_id: 'new', mtime: 1 }] },
+      })
+    const pending = store.loadTemplateAssets('a')
+    await store.loadTemplateAssets('a')
+    finishPoll()
+    await pending
+    expect(useProjectStore.getState().retainedTemplatePdfs).toEqual([{ source_pdf_id: 'new', mtime: 1 }])
   })
 
   describe('模板资产删除', () => {

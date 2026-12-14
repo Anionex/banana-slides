@@ -7,10 +7,10 @@ The pre-existing `template_bp` (project-level single-template upload) is left
 untouched as the legacy compatibility layer for decision 7.
 """
 import logging
-import threading
 import uuid
 from datetime import datetime
 
+from filelock import Timeout
 from flask import Blueprint, current_app, request
 from sqlalchemy.orm import joinedload
 
@@ -27,22 +27,6 @@ from utils import (
 
 
 logger = logging.getLogger(__name__)
-
-# Serialize check-then-create for resplit so concurrent requests for the same
-# retained PDF cannot both pass _active_split_for_pdf before either commits.
-_split_admission_guard = threading.Lock()
-_split_admission_locks: dict[tuple[str, str], threading.Lock] = {}
-
-
-def _split_admission_lock(project_id: str, source_pdf_id: str) -> threading.Lock:
-    key = (project_id, source_pdf_id)
-    with _split_admission_guard:
-        lock = _split_admission_locks.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _split_admission_locks[key] = lock
-        return lock
-
 
 template_assets_bp = Blueprint(
     'template_assets', __name__, url_prefix='/api/projects'
@@ -99,22 +83,6 @@ def _split_progress_seed(source_pdf_id: str) -> dict:
         'created_asset_ids': [],
         'source_pdf_id': source_pdf_id,
     }
-
-
-def _active_split_for_pdf(project_id: str, source_pdf_id: str):
-    """Return an in-flight SPLIT_TEMPLATE_PDF task for this PDF, if any."""
-    active_tasks = (
-        Task.query
-        .filter_by(project_id=project_id, task_type=TASK_SPLIT_TEMPLATE_PDF)
-        .filter(Task.status.in_(('PENDING', 'PROCESSING')))
-        .all()
-    )
-    for task in active_tasks:
-        progress = task.get_progress() or {}
-        progress_pdf_id = progress.get('source_pdf_id') or task.id
-        if progress_pdf_id == source_pdf_id:
-            return task
-    return None
 
 
 def _enqueue_template_pdf_split(
@@ -333,7 +301,7 @@ def upload_template_pdf(project_id: str):
         status='PENDING',
     )
     db.session.add(task)
-    db.session.commit()
+    db.session.flush()
     task.set_progress(_split_progress_seed(task.id))
     db.session.commit()
 
@@ -371,54 +339,44 @@ def resplit_template_pdf(project_id: str):
     if err:
         return err
 
-    data = request.get_json(silent=True) or {}
-    source_pdf_id = data.get('source_pdf_id')
-    if not source_pdf_id or not isinstance(source_pdf_id, str):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('source_pdf_id'), str):
         return bad_request("Field 'source_pdf_id' is required")
+    # The original upload task ID is also the filename and the asset provenance.
+    try:
+        source_pdf_id = str(uuid.UUID(data['source_pdf_id'].strip()))
+    except ValueError:
+        return bad_request("Invalid source_pdf_id")
 
     file_service = FileService(current_app.config['UPLOAD_FOLDER'])
     maybe_cleanup_expired_template_pdfs(file_service)
-
     try:
-        pdf_relpath = file_service.resolve_template_pdf(project_id, source_pdf_id)
-    except ValueError as exc:
-        return bad_request(str(exc))
-    except FileNotFoundError:
-        # Match project convention: missing resources → 404 + named code
-        # (no 410). Message prompts re-upload after expiry cleanup.
-        return error_response(
-            'TEMPLATE_PDF_NOT_FOUND',
-            'Template PDF not found or expired; please re-upload the PDF',
-            404,
-        )
+        with file_service.template_pdf_lock(project_id):
+            active = file_service.active_template_pdf_splits(project_id).get(source_pdf_id)
+            if active:
+                return error_response(
+                    'SPLIT_IN_PROGRESS', 'A split task for this PDF is already running',
+                    409, extra={'task_id': active},
+                )
+            try:
+                pdf_relpath = file_service.resolve_template_pdf(project_id, source_pdf_id)
+            except FileNotFoundError:
+                return error_response(
+                    'TEMPLATE_PDF_NOT_FOUND',
+                    'Template PDF not found or expired; please re-upload the PDF',
+                    404,
+                )
 
-    with _split_admission_lock(project_id, source_pdf_id):
-        active = _active_split_for_pdf(project_id, source_pdf_id)
-        if active:
-            return error_response(
-                'SPLIT_IN_PROGRESS',
-                'A split task for this PDF is already running',
-                409,
-                extra={'task_id': active.id},
+            task_id = _submit_template_pdf_split(
+                project_id=project_id,
+                pdf_relpath=pdf_relpath,
+                file_service=file_service,
+                source_pdf_id=source_pdf_id,
+                skip_existing_pages=True,
             )
-
-        try:
-            file_service.touch_template_pdf(project_id, source_pdf_id)
-        except FileNotFoundError:
-            return error_response(
-                'TEMPLATE_PDF_NOT_FOUND',
-                'Template PDF not found or expired; please re-upload the PDF',
-                404,
-            )
-
-        task_id = _submit_template_pdf_split(
-            project_id=project_id,
-            pdf_relpath=pdf_relpath,
-            file_service=file_service,
-            source_pdf_id=source_pdf_id,
-            skip_existing_pages=True,
-        )
-        return success_response({'task_id': task_id}, status_code=202)
+            return success_response({'task_id': task_id}, status_code=202)
+    except Timeout:
+        return error_response('SPLIT_IN_PROGRESS', 'Template PDF is busy; retry later', 409)
 
 
 @template_assets_bp.route(

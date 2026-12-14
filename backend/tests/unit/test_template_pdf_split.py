@@ -1,9 +1,10 @@
 """Unit tests for SPLIT_TEMPLATE_PDF worker semantics (re-split / skip-existing)."""
+import os
+import time
 import uuid
 from pathlib import Path
 
 import fitz
-import pytest
 from PIL import Image
 
 
@@ -47,6 +48,8 @@ def test_split_skips_existing_pages_and_keeps_source_pdf_id(client, monkeypatch,
     pdf_abs = Path(file_service.upload_folder) / project_id / 'template-pdf' / f'{source_pdf_id}.pdf'
     pdf_abs.parent.mkdir(parents=True, exist_ok=True)
     _make_pdf(pdf_abs, page_count=3)
+    old = time.time() - 2 * 86400
+    os.utime(pdf_abs, (old, old))
     pdf_relpath = pdf_abs.relative_to(file_service.upload_folder).as_posix()
 
     # Page 2 already imported from a prior split of the same PDF.
@@ -124,4 +127,20 @@ def test_split_skips_existing_pages_and_keeps_source_pdf_id(client, monkeypatch,
     # Existing page-2 row must not have been replaced.
     assert ProjectTemplateAsset.query.get(existing_id) is not None
     # Analyze enqueued only for newly created pages.
+    assert len(submitted) == 2
+    assert pdf_abs.stat().st_mtime > old
+
+    # A second retry with every page present is a no-op, including AI analysis.
+    retry = Task(project_id=project_id, task_type='SPLIT_TEMPLATE_PDF', status='PENDING')
+    db.session.add(retry)
+    db.session.commit()
+    retry_id = retry.id
+    process_template_pdf_split_task(
+        retry_id, project_id, pdf_relpath, file_service, current_app._get_current_object(),
+        source_pdf_id=source_pdf_id, skip_existing_pages=True,
+    )
+    db.session.refresh(retry)
+    assert retry.status == 'COMPLETED'
+    assert retry.get_progress()['skipped'] == 3
+    assert retry.get_progress()['created_asset_ids'] == []
     assert len(submitted) == 2
