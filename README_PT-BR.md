@@ -283,6 +283,8 @@ Esta é a maneira mais simples, sem necessidade de instalar o Docker ou baixar o
 ### Usando Docker Compose🐳
 Inicie rapidamente os serviços de front-end e back-end via Docker Compose.
 
+> **Precisa de um servidor em nuvem?** Confira a [oferta de servidores da Tencent Cloud International](https://curl.qcloud.com/OFeBt31D) e siga as etapas de implantação abaixo.
+
 <details>
   <summary>📒 Instruções para usuários de Windows/Mac</summary>
 
@@ -594,7 +596,7 @@ Abra o navegador e acesse para usar a aplicação.
 
 Sinta-se à vontade para sugerir novas funcionalidades ou dar feedback no grupo~
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/0d861ee6-ab31-48b8-851d-11c6eb6d8669" />
+<img width="353" height="472" alt="image" src="https://github.com/user-attachments/assets/932b132d-1ab4-481d-ba5e-a8bb8bb2fc1b" />
 
 
 Siga o autor nas redes sociais, onde compartilharei informações sobre este projeto e sobre IA:

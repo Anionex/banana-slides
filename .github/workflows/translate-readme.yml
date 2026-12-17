@@ -22,6 +22,11 @@ on:
       - 'scripts/render_readme_hero.py'
       - '.github/workflows/translate-readme.yml'
   workflow_dispatch:
+    inputs:
+      test_only:
+        description: Verify translation on the selected ref without pushing a commit
+        type: boolean
+        default: false
 
 # Finish each sync; the next queued run checks out the latest main.
 concurrency:
@@ -58,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ inputs.test_only && github.sha || 'main' }}
       - uses: astral-sh/setup-uv@v5
       - uses: actions/setup-node@v4
         with:
@@ -81,6 +86,7 @@ jobs:
           # Markdown hard breaks and protected source code may contain trailing spaces.
           git -c core.whitespace=-blank-at-eol diff --check
       - name: Commit complete translations and source snapshots together
+        if: ${{ !inputs.test_only }}
         run: |
           git add README.md README_*.md docs/i18n/readme-state.json assets/buttons/ assets/readme/
           if git diff --cached --quiet; then

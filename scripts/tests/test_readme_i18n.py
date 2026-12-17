@@ -94,6 +94,64 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.run_sync()['calls'], 0)
         self.assertEqual(path.read_text(), before)
 
+    def test_protected_only_edit_updates_translations_without_model(self):
+        old_image = '<img width="312" src="https://example.com/old.png">'
+        new_image = '<img width="353" height="472" src="https://example.com/new.png">'
+        self.source['usage'] += old_image + '\n\n'
+        self.write_source()
+        self.run_sync()
+
+        target = self.root / 'README_EN.md'
+        editorial = target.read_text().replace('打开项目。', 'Carefully edited English wording.')
+        target.write_text(editorial)
+        self.calls.clear()
+        self.source['usage'] = self.source['usage'].replace(old_image, new_image)
+        self.write_source()
+
+        plan = self.run_sync(plan=True)
+        self.assertEqual(plan['calls'], 0)
+        self.assertEqual(plan['languages']['en']['refresh_protected'], ['usage'])
+        self.assertEqual(target.read_text(), editorial)
+        with self.assertRaisesRegex(ValueError, 'Stale generated UI/state'):
+            self.run_sync(check=True)
+        self.assertEqual(self.run_sync()['calls'], 0)
+        self.assertFalse(self.calls)
+        self.assertEqual(target.read_text(), editorial.replace(old_image, new_image))
+        self.assertEqual(self.run_sync(check=True)['changed_files'], [])
+
+    def test_ambiguous_protected_edit_falls_back_to_translation(self):
+        url = 'https://example.com/old'
+        self.source['usage'] += f'[说明]({url}) 与 [详情]({url})。\n\n'
+        self.write_source()
+        self.run_sync()
+        self.calls.clear()
+        self.source['usage'] = self.source['usage'].replace(url, 'https://example.com/new', 1)
+        self.write_source()
+        self.assertEqual(self.run_sync(plan=True)['calls'], 2)
+        self.assertEqual(self.run_sync()['calls'], 2)
+
+    def test_inserted_intro_quote_translates_without_rewriting_section(self):
+        intro = '## Deployment\nDeployment intro.'
+        remainder = '<details>\n<summary>Install</summary>\n\nRun `uv sync`.\n\n</details>\n\n'
+        self.source['usage'] = f'{intro}\n\n{remainder}'
+        self.write_source()
+        self.run_sync()
+        self.calls.clear()
+        target = self.root / 'README_EN.md'
+        edited = target.read_text().replace('Deployment intro.', 'Existing editorial intro.')
+        target.write_text(edited)
+
+        quote = '**服务器？** [云服务器](https://example.com/cloud)。'
+        self.source['usage'] = f'{intro}\n\n> {quote}\n\n{remainder}'
+        self.write_source()
+        self.assertEqual(self.run_sync()['calls'], 2)
+        for _code, source, previous, target_context in self.calls:
+            self.assertEqual(source, quote + '\n\n')
+            self.assertEqual(previous, '')
+            self.assertEqual(target_context, '')
+        self.assertEqual(target.read_text(), edited.replace('<details>', f'> {quote}\n\n<details>', 1))
+        self.assertEqual(self.run_sync(check=True)['changed_files'], [])
+
     def test_failure_does_not_overwrite_any_edition_or_state(self):
         self.run_sync()
         paths = [self.root / name for name in ['README_EN.md', 'README_JA.md', syncer.STATE]]
@@ -198,9 +256,17 @@ class SyncTests(unittest.TestCase):
         source = '详情 https://example.com/121\n[链接](https://example.com/docs)\n'
         masked, values = syncer.protect(source)
         output = '자세한 내용은 ⟦R0000⟧를 확인하세요.\n[문서](⟦R0001⟧)\n'
-        restored = syncer.restore(syncer.separate_raw_urls(output, masked, values), values)
+        restored = syncer.restore(syncer.normalize_url_placeholders(output, masked, values), values)
         self.assertIn('https://example.com/121 를', restored)
         self.assertIn('[문서](https://example.com/docs)', restored)
+        syncer.validate_translation(source, restored)
+
+    def test_padding_inside_translated_link_destinations_is_removed(self):
+        source = '[云服务器](https://example.com/cloud)，然后继续。\n'
+        masked, values = syncer.protect(source)
+        output = '[Cloud server]( ⟦R0000⟧ ), then continue.\n'
+        restored = syncer.restore(syncer.normalize_url_placeholders(output, masked, values), values)
+        self.assertEqual(restored, '[Cloud server](https://example.com/cloud), then continue.\n')
         syncer.validate_translation(source, restored)
 
     def test_code_placeholder_does_not_join_next_list_item(self):

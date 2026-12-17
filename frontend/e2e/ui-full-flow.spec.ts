@@ -27,6 +27,7 @@ import { test, expect } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
 import { downloadPptx } from './helpers/download-pptx'
+import type { Page, Project } from '../src/types'
 
 test.describe('UI-driven E2E test: From user interface to PPT export', () => {
   // Increase timeout to 25 minutes (image generation may need retries on API disconnects)
@@ -151,11 +152,23 @@ test.describe('UI-driven E2E test: From user interface to PPT export', () => {
       const projectUrl = `/api/projects/${projectId}`
       const project = await page.request.get(projectUrl)
       await expect(project).toBeOK()
-      const { data: { pages } } = await project.json() as { data: { pages: { id: string }[] } }
-      for (const { id } of pages.slice(2)) {
-        await expect(await page.request.delete(`${projectUrl}/pages/${id}`)).toBeOK()
+      const { data: { pages } } = await project.json() as { data: Pick<Project, 'pages'> }
+      const surplusPages = pages.slice(2)
+      if (pages.length === 2) {
+        // Always exercise the trimming path, even when the model follows the requested page count.
+        const extra = await page.request.post(`${projectUrl}/pages`, {
+          data: { order_index: 2, outline_content: { title: 'Nightly cleanup fixture', points: [] } },
+        })
+        await expect(extra).toBeOK()
+        const { data: extraPage } = await extra.json() as { data: Page }
+        surplusPages.push(extraPage)
       }
-      if (pages.length > 2) {
+      for (const { page_id } of surplusPages) {
+        expect(page_id, 'Surplus page ID from the project API').toBeTruthy()
+        await expect(await page.request.delete(`${projectUrl}/pages/${page_id}`)).toBeOK()
+      }
+      if (surplusPages.length > 0) {
+        console.log(`✓ Removed ${surplusPages.length} surplus outline page(s)`)
         await page.reload()
       }
       await expect(outlineItems).toHaveCount(2)

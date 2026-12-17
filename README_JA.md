@@ -283,6 +283,8 @@
 ### Docker Compose を使用する🐳
 docker compose を使用して、フロントエンドとバックエンドのサービスを素早く起動します。
 
+> **クラウドサーバーが必要ですか？** [Tencent Cloud 国際版のサーバーキャンペーン](https://curl.qcloud.com/OFeBt31D)を確認してから、以下の手順でデプロイしてください。
+
 <details>
   <summary>📒 Windows/Mac ユーザー向けの説明</summary>
 
@@ -594,7 +596,7 @@ npm run dev
 
 グループ内での新機能の提案やフィードバックをお待ちしています〜
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/0d861ee6-ab31-48b8-851d-11c6eb6d8669" />
+<img width="353" height="472" alt="image" src="https://github.com/user-attachments/assets/932b132d-1ab4-481d-ba5e-a8bb8bb2fc1b" />
 
 
 著者のSNSのフォローもぜひお願いします。このプロジェクトやAIに関する情報をシェアしています：

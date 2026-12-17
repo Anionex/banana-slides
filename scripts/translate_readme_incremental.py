@@ -128,15 +128,17 @@ def restore(text, values):
     return TOKEN.sub(lambda m: values[int(m[0][2:-1])], text)
 
 
-def separate_raw_urls(text, masked_source, values):
-    """Keep grammar particles/punctuation out of bare URLs (especially Korean)."""
+def normalize_url_placeholders(text, masked_source, values):
+    """Keep bare URLs delimited and Markdown link destinations free of padding."""
     for index, value in enumerate(values):
         token = f"⟦R{index:04d}⟧"
         if not value.startswith(('https://', 'http://')):
             continue
         position = masked_source.index(token)
         if masked_source[max(0, position - 2):position] == '](':
-            continue  # A Markdown link destination is already delimited.
+            text = re.sub(r'\]\([ \t]*' + re.escape(token) + r'[ \t]*(?=\))',
+                          '](' + token, text)
+            continue
         text = re.sub(r'(?<=\S)' + re.escape(token), ' ' + token, text)
         text = re.sub(re.escape(token) + r'(?=\S)', token + ' ', text)
     return text
@@ -155,6 +157,53 @@ def validate_translation(source, target):
         raise ValueError("Translation changed heading structure")
     if not target.strip():
         raise ValueError("Empty translation")
+
+
+def refresh_protected_content(source, previous_source, target):
+    """Update links, markup or code without rewriting the surrounding translation."""
+    current_text, current_values = protect(source)
+    previous_text, previous_values = protect(previous_source)
+    if current_text != previous_text:
+        return None
+
+    replacements = {}
+    for old, new in zip(previous_values, current_values):
+        if old in replacements and replacements[old] != new:
+            return None
+        replacements[old] = new
+
+    try:
+        validate_translation(previous_source, target)
+        target_text, target_values = protect(target)
+        refreshed = restore(target_text, [replacements[value] for value in target_values])
+        validate_translation(source, refreshed)
+        return refreshed
+    except ValueError:
+        return None
+
+
+def translate_added_intro_quote(source, previous_source, target, language, translator):
+    """Translate a new standalone quote after the intro without rewriting the section."""
+    intro, _, previous_body = previous_source.partition("\n\n")
+    current_intro, _, current_body = source.partition("\n\n")
+    quote, separator, body = current_body.partition("\n\n")
+    target_intro, target_separator, target_body = target.partition("\n\n")
+    intro_pattern = r"#{1,4} [^\n]+\n[^#<>`*\s][^\n]*"
+    if (current_intro != intro or not separator or body != previous_body
+            or not re.fullmatch(r"> [^\n]+", quote) or not target_separator
+            or not all(re.fullmatch(intro_pattern, part) for part in (intro, target_intro))):
+        return None
+    try:
+        validate_translation(previous_source, target)
+        validate_translation(intro, target_intro)
+    except ValueError:
+        return None
+
+    quote_text = quote[2:] + "\n\n"
+    localized = translator(quote_text, "", "", language)
+    validate_translation(quote_text, localized)
+    localized_quote = "\n".join("> " + line if line else ">" for line in localized.strip().splitlines())
+    return f"{target_intro}\n\n{localized_quote}\n\n{target_body}"
 
 
 def load_config(root):
@@ -345,18 +394,26 @@ def translate(source, previous_source, previous_target, language):
         base_url=os.environ.get("GOOGLE_API_BASE") or None, timeout=120_000,
         retry_options=types.HttpRetryOptions(attempts=1),
     )
+    model = os.environ.get("TEXT_MODEL", "gemini-3-flash-preview")
+    config = types.GenerateContentConfig(temperature=0.2, max_output_tokens=16384)
+    if model == "gemini-3-flash-preview":
+        # Preserve the output budget for the translation, including every placeholder.
+        config.thinking_config = types.ThinkingConfig(thinking_level="MINIMAL")
     error_type = "unknown"
     for attempt in range(3):
+        finish_reason = None
         try:
             with genai.Client(api_key=api_key, http_options=options) as client:
                 response = client.models.generate_content(
-                    model=os.environ.get("TEXT_MODEL", "gemini-3-flash-preview"),
+                    model=model,
                     contents=prompt,
-                    config=types.GenerateContentConfig(temperature=0.2, max_output_tokens=16384),
+                    config=config,
                 )
-            if not response.candidates or str(response.candidates[0].finish_reason).split('.')[-1] != "STOP":
+            if response.candidates:
+                finish_reason = str(response.candidates[0].finish_reason).split('.')[-1]
+            if finish_reason != "STOP":
                 raise ValueError("Incomplete model response")
-            masked_result = separate_raw_urls((response.text or "").strip(), masked, values)
+            masked_result = normalize_url_placeholders((response.text or "").strip(), masked, values)
             result = restore(masked_result, values).rstrip() + "\n\n"
             validate_translation(source, result)
             return result
@@ -371,7 +428,9 @@ def translate(source, previous_source, previous_target, language):
             }
             reason = str(exc) if str(exc) in safe_errors else error_type
             print(json.dumps({"event": "retry", "language": language["code"],
-                              "attempt": attempt + 1, "error_type": error_type, "reason": reason}), flush=True)
+                              "attempt": attempt + 1, "error_type": error_type, "reason": reason,
+                              "finish_reason": finish_reason if re.fullmatch(r"[A-Z_]+", finish_reason or "") else None}),
+                  flush=True)
             if reason in safe_errors:
                 prompt += f"\nPrevious output failed validation: {reason}. Correct this on retry."
             if attempt < 2:
@@ -415,16 +474,24 @@ def sync(root=ROOT, *, selected=None, plan=False, check=False, translator=transl
         existing = blocks(path.read_text()) if path.exists() else {}
         saved = state["languages"].get(code, {})
         editions[code] = {}
-        changed = []
+        changed, refreshed = [], []
         for key, body in source.items():
             current = canonical(body)
             old = saved.get(key, {})
             if key in existing and old.get("sha256") == digest(current):
                 editions[code][key] = existing[key]
-            else:
-                changed.append(key)
-                jobs.append((lang, key, current, old.get("source", ""), canonical(existing.get(key, ""))))
-        report[code] = {"translate": changed, "reuse": len(source) - len(changed),
+                continue
+            old_source = old.get("source", "")
+            old_target = canonical(existing.get(key, ""))
+            updated = refresh_protected_content(current, old_source, old_target)
+            if updated is not None:
+                editions[code][key] = updated
+                refreshed.append(key)
+                continue
+            changed.append(key)
+            jobs.append((lang, key, current, old_source, old_target))
+        report[code] = {"translate": changed, "refresh_protected": refreshed,
+                        "reuse": len(source) - len(changed) - len(refreshed),
                         "delete": sorted(set(existing) - set(source))}
     if plan:
         return {"status": "plan", "languages": report, "calls": len(jobs)}
@@ -441,7 +508,9 @@ def sync(root=ROOT, *, selected=None, plan=False, check=False, translator=transl
             result = cache.read_text()
             validate_translation(current, result)
         else:
-            result = translator(current, old_source, old_target, lang)
+            result = translate_added_intro_quote(current, old_source, old_target, lang, translator)
+            if result is None:
+                result = translator(current, old_source, old_target, lang)
             validate_translation(current, result)
             atomic_write(cache, result)
         print(json.dumps({"event": "cached" if cached else "translated", "language": lang["code"], "section": key}), flush=True)
