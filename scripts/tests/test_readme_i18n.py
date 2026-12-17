@@ -130,6 +130,28 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.run_sync(plan=True)['calls'], 2)
         self.assertEqual(self.run_sync()['calls'], 2)
 
+    def test_inserted_intro_quote_translates_without_rewriting_section(self):
+        intro = '## Deployment\nDeployment intro.'
+        remainder = '<details>\n<summary>Install</summary>\n\nRun `uv sync`.\n\n</details>\n\n'
+        self.source['usage'] = f'{intro}\n\n{remainder}'
+        self.write_source()
+        self.run_sync()
+        self.calls.clear()
+        target = self.root / 'README_EN.md'
+        edited = target.read_text().replace('Deployment intro.', 'Existing editorial intro.')
+        target.write_text(edited)
+
+        quote = '**服务器？** [云服务器](https://example.com/cloud)。'
+        self.source['usage'] = f'{intro}\n\n> {quote}\n\n{remainder}'
+        self.write_source()
+        self.assertEqual(self.run_sync()['calls'], 2)
+        for _code, source, previous, target_context in self.calls:
+            self.assertEqual(source, quote + '\n\n')
+            self.assertEqual(previous, '')
+            self.assertEqual(target_context, '')
+        self.assertEqual(target.read_text(), edited.replace('<details>', f'> {quote}\n\n<details>', 1))
+        self.assertEqual(self.run_sync(check=True)['changed_files'], [])
+
     def test_failure_does_not_overwrite_any_edition_or_state(self):
         self.run_sync()
         paths = [self.root / name for name in ['README_EN.md', 'README_JA.md', syncer.STATE]]

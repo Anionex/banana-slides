@@ -180,6 +180,30 @@ def refresh_protected_content(source, previous_source, target):
         return None
 
 
+def translate_added_intro_quote(source, previous_source, target, language, translator):
+    """Translate a new standalone quote after the intro without rewriting the section."""
+    intro, _, previous_body = previous_source.partition("\n\n")
+    current_intro, _, current_body = source.partition("\n\n")
+    quote, separator, body = current_body.partition("\n\n")
+    target_intro, target_separator, target_body = target.partition("\n\n")
+    intro_pattern = r"#{1,4} [^\n]+\n[^#<>`*\s][^\n]*"
+    if (current_intro != intro or not separator or body != previous_body
+            or not re.fullmatch(r"> [^\n]+", quote) or not target_separator
+            or not all(re.fullmatch(intro_pattern, part) for part in (intro, target_intro))):
+        return None
+    try:
+        validate_translation(previous_source, target)
+        validate_translation(intro, target_intro)
+    except ValueError:
+        return None
+
+    quote_text = quote[2:] + "\n\n"
+    localized = translator(quote_text, "", "", language)
+    validate_translation(quote_text, localized)
+    localized_quote = "\n".join("> " + line if line else ">" for line in localized.strip().splitlines())
+    return f"{target_intro}\n\n{localized_quote}\n\n{target_body}"
+
+
 def load_config(root):
     config = json.loads((root / CONFIG).read_text())
     languages = config["languages"]
@@ -482,7 +506,9 @@ def sync(root=ROOT, *, selected=None, plan=False, check=False, translator=transl
             result = cache.read_text()
             validate_translation(current, result)
         else:
-            result = translator(current, old_source, old_target, lang)
+            result = translate_added_intro_quote(current, old_source, old_target, lang, translator)
+            if result is None:
+                result = translator(current, old_source, old_target, lang)
             validate_translation(current, result)
             atomic_write(cache, result)
         print(json.dumps({"event": "cached" if cached else "translated", "language": lang["code"], "section": key}), flush=True)
