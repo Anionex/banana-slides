@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      test_only:
+        description: Run Nightly checks without publishing images
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}
@@ -218,6 +223,7 @@ jobs:
   push-nightly:
     name: Push Nightly Images
     needs: e2e-test
+    if: ${{ !inputs.test_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
