@@ -96,7 +96,7 @@
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>：首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude 使用额度</strong>，独享 <strong>4 核 8G 120GB、24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> <strong>AIHubMix Cloud</strong></a>：首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude 使用额度</strong>，独享 <strong>4 核 8G 120GB、24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。</p>
 
 <p>额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。</p>
 
@@ -705,7 +705,7 @@ npm run dev
 
 
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>：首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude 使用额度</strong>，独享 <strong>4 核 8G 120GB、24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> <strong>AIHubMix Cloud</strong></a>：首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude 使用额度</strong>，独享 <strong>4 核 8G 120GB、24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。</p>
 
 <p>额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。</p>
 

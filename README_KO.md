@@ -95,7 +95,7 @@
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>: 첫 달 <strong>$19.9</strong>에 <strong>약 $190 상당의 Claude 사용 크레딧</strong>과 <strong>CPU 4코어, RAM 8 GB, 저장 공간 120 GB, 고정 공인 IP를 갖춘 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>가 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> <strong>AIHubMix Cloud</strong></a>: 첫 달 <strong>$19.9</strong>에 <strong>약 $190 상당의 Claude 사용 크레딧</strong>과 <strong>CPU 4코어, RAM 8 GB, 저장 공간 120 GB, 고정 공인 IP를 갖춘 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>가 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.</p>
 
 <p>크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.</p>
 
@@ -668,7 +668,7 @@ DeepWiki에서 직접 질문하실 수도 있습니다.
 
 
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>: 첫 달 <strong>$19.9</strong>에 <strong>약 $190 상당의 Claude 사용 크레딧</strong>과 <strong>CPU 4코어, RAM 8 GB, 저장 공간 120 GB, 고정 공인 IP를 갖춘 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>가 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> <strong>AIHubMix Cloud</strong></a>: 첫 달 <strong>$19.9</strong>에 <strong>약 $190 상당의 Claude 사용 크레딧</strong>과 <strong>CPU 4코어, RAM 8 GB, 저장 공간 120 GB, 고정 공인 IP를 갖춘 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>가 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.</p>
 
 <p>크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.</p>
 

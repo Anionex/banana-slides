@@ -95,7 +95,7 @@
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>：初月はわずか <strong>$19.9</strong>。<strong>約 $190 相当の Claude 利用クレジット</strong>と、<strong>4 コア・メモリ 8 GB・ストレージ 120 GB・固定グローバル IP を備えた、中国本土外の 24 時間稼働の専用クラウドサーバー</strong>が含まれます。追加契約なしで Claude Code と Codex を利用できます。</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> <strong>AIHubMix Cloud</strong></a>：初月はわずか <strong>$19.9</strong>。<strong>約 $190 相当の Claude 利用クレジット</strong>と、<strong>4 コア・メモリ 8 GB・ストレージ 120 GB・固定グローバル IP を備えた、中国本土外の 24 時間稼働の専用クラウドサーバー</strong>が含まれます。追加契約なしで Claude Code と Codex を利用できます。</p>
 
 <p>クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
 
@@ -679,7 +679,7 @@ DeepWikiで直接質問することも可能です
 
 
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>：初月はわずか <strong>$19.9</strong>。<strong>約 $190 相当の Claude 利用クレジット</strong>と、<strong>4 コア・メモリ 8 GB・ストレージ 120 GB・固定グローバル IP を備えた、中国本土外の 24 時間稼働の専用クラウドサーバー</strong>が含まれます。追加契約なしで Claude Code と Codex を利用できます。</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> <strong>AIHubMix Cloud</strong></a>：初月はわずか <strong>$19.9</strong>。<strong>約 $190 相当の Claude 利用クレジット</strong>と、<strong>4 コア・メモリ 8 GB・ストレージ 120 GB・固定グローバル IP を備えた、中国本土外の 24 時間稼働の専用クラウドサーバー</strong>が含まれます。追加契約なしで Claude Code と Codex を利用できます。</p>
 
 <p>クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
 

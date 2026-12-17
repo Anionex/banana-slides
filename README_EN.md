@@ -95,7 +95,7 @@
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>: Just <strong>$19.9 for the first month</strong>, with about <strong>$190 in Claude usage credits</strong> and a <strong>dedicated, always-on cloud server outside mainland China with 4 CPU cores, 8 GB RAM, 120 GB storage, and a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> <strong>AIHubMix Cloud</strong></a>: Just <strong>$19.9 for the first month</strong>, with about <strong>$190 in Claude usage credits</strong> and a <strong>dedicated, always-on cloud server outside mainland China with 4 CPU cores, 8 GB RAM, 120 GB storage, and a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
 
 <p>Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
 
@@ -692,7 +692,7 @@ Thanks to the following friends for their generous sponsorship and support of th
 
 
 
-<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>: Just <strong>$19.9 for the first month</strong>, with about <strong>$190 in Claude usage credits</strong> and a <strong>dedicated, always-on cloud server outside mainland China with 4 CPU cores, 8 GB RAM, 120 GB storage, and a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> <strong>AIHubMix Cloud</strong></a>: Just <strong>$19.9 for the first month</strong>, with about <strong>$190 in Claude usage credits</strong> and a <strong>dedicated, always-on cloud server outside mainland China with 4 CPU cores, 8 GB RAM, 120 GB storage, and a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
 
 <p>Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
 
