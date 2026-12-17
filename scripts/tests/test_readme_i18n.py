@@ -256,9 +256,17 @@ class SyncTests(unittest.TestCase):
         source = '详情 https://example.com/121\n[链接](https://example.com/docs)\n'
         masked, values = syncer.protect(source)
         output = '자세한 내용은 ⟦R0000⟧를 확인하세요.\n[문서](⟦R0001⟧)\n'
-        restored = syncer.restore(syncer.separate_raw_urls(output, masked, values), values)
+        restored = syncer.restore(syncer.normalize_url_placeholders(output, masked, values), values)
         self.assertIn('https://example.com/121 를', restored)
         self.assertIn('[문서](https://example.com/docs)', restored)
+        syncer.validate_translation(source, restored)
+
+    def test_padding_inside_translated_link_destinations_is_removed(self):
+        source = '[云服务器](https://example.com/cloud)，然后继续。\n'
+        masked, values = syncer.protect(source)
+        output = '[Cloud server]( ⟦R0000⟧ ), then continue.\n'
+        restored = syncer.restore(syncer.normalize_url_placeholders(output, masked, values), values)
+        self.assertEqual(restored, '[Cloud server](https://example.com/cloud), then continue.\n')
         syncer.validate_translation(source, restored)
 
     def test_code_placeholder_does_not_join_next_list_item(self):

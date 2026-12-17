@@ -128,15 +128,17 @@ def restore(text, values):
     return TOKEN.sub(lambda m: values[int(m[0][2:-1])], text)
 
 
-def separate_raw_urls(text, masked_source, values):
-    """Keep grammar particles/punctuation out of bare URLs (especially Korean)."""
+def normalize_url_placeholders(text, masked_source, values):
+    """Keep bare URLs delimited and Markdown link destinations free of padding."""
     for index, value in enumerate(values):
         token = f"⟦R{index:04d}⟧"
         if not value.startswith(('https://', 'http://')):
             continue
         position = masked_source.index(token)
         if masked_source[max(0, position - 2):position] == '](':
-            continue  # A Markdown link destination is already delimited.
+            text = re.sub(r'\]\([ \t]*' + re.escape(token) + r'[ \t]*(?=\))',
+                          '](' + token, text)
+            continue
         text = re.sub(r'(?<=\S)' + re.escape(token), ' ' + token, text)
         text = re.sub(re.escape(token) + r'(?=\S)', token + ' ', text)
     return text
@@ -411,7 +413,7 @@ def translate(source, previous_source, previous_target, language):
                 finish_reason = str(response.candidates[0].finish_reason).split('.')[-1]
             if finish_reason != "STOP":
                 raise ValueError("Incomplete model response")
-            masked_result = separate_raw_urls((response.text or "").strip(), masked, values)
+            masked_result = normalize_url_placeholders((response.text or "").strip(), masked, values)
             result = restore(masked_result, values).rstrip() + "\n\n"
             validate_translation(source, result)
             return result
