@@ -97,9 +97,9 @@
 
 <h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> AIHubMix Cloud</a></h3>
 
-<p>Just <strong>$19.9</strong> for the first month, with about <strong>$190</strong> in Claude and OpenAI usage credits. The client runs seamlessly on your local machine, and you get a dedicated, always-on cloud host outside mainland China with a static public IP. Use Claude Code and Codex without a separate subscription.</p>
+<p>Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
 
-<p>Top up anytime when you run out of credits. Claude and Codex usage can each cost as little as <strong>10%</strong> of official API rates. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
+<p>Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
@@ -696,9 +696,9 @@ Thanks to the following friends for their generous sponsorship and support of th
 
 <h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> AIHubMix Cloud</a></h3>
 
-<p>Just <strong>$19.9</strong> for the first month, with about <strong>$190</strong> in Claude and OpenAI usage credits. The client runs seamlessly on your local machine, and you get a dedicated, always-on cloud host outside mainland China with a static public IP. Use Claude Code and Codex without a separate subscription.</p>
+<p>Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
 
-<p>Top up anytime when you run out of credits. Claude and Codex usage can each cost as little as <strong>10%</strong> of official API rates. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
+<p>Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
 
 
 

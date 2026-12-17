@@ -97,9 +97,9 @@
 
 <h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> AIHubMix Cloud</a></h3>
 
-<p>初月はわずか <strong>$19.9</strong>。約 <strong>$190</strong> 相当の Claude と OpenAI の利用クレジットが含まれます。クライアントはローカル環境でシームレスに動作し、中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバーも利用できます。追加契約なしで Claude Code と Codex を利用できます。</p>
+<p>初月はわずか <strong>$19.9</strong>。約 <strong>$190 相当の Claude と OpenAI の利用クレジット</strong>が含まれます。クライアントは<strong>ローカル環境でシームレスに動作</strong>し、<strong>中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバー</strong>も利用できます。追加契約なしで Claude Code と Codex を利用できます。</p>
 
-<p>クレジットを使い切ったらいつでも追加購入でき、Claude と Codex はいずれも公式 API 料金の <strong>10%</strong> から利用できます。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
+<p>クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
@@ -683,9 +683,9 @@ DeepWikiで直接質問することも可能です
 
 <h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> AIHubMix Cloud</a></h3>
 
-<p>初月はわずか <strong>$19.9</strong>。約 <strong>$190</strong> 相当の Claude と OpenAI の利用クレジットが含まれます。クライアントはローカル環境でシームレスに動作し、中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバーも利用できます。追加契約なしで Claude Code と Codex を利用できます。</p>
+<p>初月はわずか <strong>$19.9</strong>。約 <strong>$190 相当の Claude と OpenAI の利用クレジット</strong>が含まれます。クライアントは<strong>ローカル環境でシームレスに動作</strong>し、<strong>中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバー</strong>も利用できます。追加契約なしで Claude Code と Codex を利用できます。</p>
 
-<p>クレジットを使い切ったらいつでも追加購入でき、Claude と Codex はいずれも公式 API 料金の <strong>10%</strong> から利用できます。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
+<p>クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
 
 
 
