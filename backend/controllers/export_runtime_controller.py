@@ -16,8 +16,16 @@ from export_runtime.checkpoints import digest, file_hash
 from export_runtime.tasks import ACTIVE, PREFIX, runtime_root, workspace, owner_alive, reconcile
 
 
+_COPY_MARKERS = re.compile(r'---\s*页面文字\s*---(.*?)---\s*页面文字结束\s*---', re.DOTALL)
+_MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+
+
 def _verbatim_page_text(page) -> str:
-    """Text copy of a page used by the SVG layering prompt (best effort)."""
+    """Text copy of a page used by the SVG layering prompt (best effort).
+
+    The copy lives between the page-copy markers; Markdown image references
+    appended after the closing marker are asset metadata, not slide copy.
+    """
     try:
         content = page.get_description_content()
     except Exception:  # noqa: BLE001 - text copy is optional
@@ -27,10 +35,23 @@ def _verbatim_page_text(page) -> str:
     text = content.get('text')
     if not isinstance(text, str):
         return ''
-    text = text.strip()
-    text = re.sub(r'^---\s*页面文字\s*---\s*', '', text)
-    text = re.sub(r'\s*---\s*页面文字结束\s*---$', '', text)
-    return '\n'.join(line.strip() for line in text.splitlines() if line.strip())
+    match = _COPY_MARKERS.search(text)
+    value = match.group(1) if match else text
+    value = _MD_IMAGE.sub('', value)
+    return '\n'.join(line.strip() for line in value.splitlines() if line.strip())
+
+
+def _description_matches_image(page) -> bool:
+    """Whether the description still belongs to the selected image version.
+
+    Image edits create a new PageImageVersion without rewriting the page
+    description, so the copy is only authoritative for the first version.
+    """
+    try:
+        current = page.image_versions.filter_by(is_current=True).first()
+    except Exception:  # noqa: BLE001 - fall back to the conservative answer
+        return False
+    return current is None or (getattr(current, 'version_number', 0) or 0) <= 1
 
 
 def create_export(project_id):
@@ -130,7 +151,7 @@ def create_export(project_id):
                 if not path.is_file():
                     return bad_request(f'Selected page image is missing: {page.id}')
                 entry = {'id': page.id, 'path': str(path.resolve()), 'sha256': file_hash(path)}
-                if options.get('export_mode') == 'svg_layers':
+                if options.get('export_mode') == 'svg_layers' and _description_matches_image(page):
                     # Verbatim page copy keeps the model from re-wording live text.
                     entry['text'] = _verbatim_page_text(page)
                 inputs.append(entry)

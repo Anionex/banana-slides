@@ -212,3 +212,74 @@ def test_create_export_rejects_unknown_mode(client, app):
     response = client.post(f'/api/projects/{project.id}/export/editable-pptx',
                            json={'export_mode': 'bogus'})
     assert response.status_code == 400
+
+def test_copy_block_ignores_trailing_asset_markdown():
+    text = "--- 页面文字 ---\n第一行\n--- 页面文字结束 ---\n![示意图](/files/x/image.png)\n"
+    assert split_verbatim_lines(text) == ["第一行"]
+    assert split_verbatim_lines("只有一行") == ["只有一行"]
+
+
+def test_nested_tspans_keep_their_text():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400">'
+           '<text x="10" y="50" font-size="20" fill="#000000">Revenue '
+           '<tspan font-weight="bold">$2M</tspan> YoY</text></svg>')
+    builder = LayeredSvgSlideBuilder()
+    builder.add_svg(svg)
+    textbox = builder.prs.slides[0].shapes[0]
+    assert textbox.text_frame.text == "Revenue $2M YoY"
+    runs = textbox.text_frame.paragraphs[0].runs
+    assert [run.text for run in runs] == ["Revenue ", "$2M", " YoY"]
+    assert runs[1].font.bold is True
+
+
+def test_unstyled_shape_defaults_to_black_fill():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">'
+           '<rect x="10" y="10" width="50" height="50"/></svg>')
+    builder = LayeredSvgSlideBuilder()
+    counts = builder.add_svg(svg)
+    assert counts["shape"] == 1
+    assert "000000" in builder.prs.slides[0].shapes[0]._element.xml
+
+
+def test_open_paths_stay_open_and_two_point_paths_survive():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">'
+           '<path d="M0 0 L100 0 L100 100" fill="none" stroke="#ff0000" stroke-width="2"/>'
+           '<path d="M0 0 L50 50" fill="none" stroke="#00ff00" stroke-width="2"/></svg>')
+    builder = LayeredSvgSlideBuilder()
+    counts = builder.add_svg(svg)
+    assert counts["shape"] == 2
+    for shape in builder.prs.slides[0].shapes:
+        assert "a:close" not in shape._element.xml
+
+
+def test_rotated_image_keeps_rotation():
+    png = _png_base64()
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">'
+           f'<image x="100" y="100" width="200" height="200" transform="rotate(45 200 200)" '
+           f'href="data:image/png;base64,{png}"/></svg>')
+    builder = LayeredSvgSlideBuilder()
+    counts = builder.add_svg(svg)
+    assert counts["image"] == 1
+    picture = builder.prs.slides[0].shapes[0]
+    assert abs(picture.rotation - 45) < 0.5
+
+
+def test_edited_page_does_not_pass_stale_copy(client, app, monkeypatch):
+    import json as _json
+
+    from models import db, ExportRun, PageImageVersion
+    monkeypatch.setattr('services.task_manager.task_manager.submit_task',
+                        lambda task_id, *_a, **_k: None)
+    project, page = _make_export_project(app)
+    db.session.add(PageImageVersion(page_id=page.id, image_path='v1/pages/0.png',
+                                    version_number=1, is_current=False))
+    db.session.add(PageImageVersion(page_id=page.id, image_path='v2/pages/0.png',
+                                    version_number=2, is_current=True))
+    db.session.commit()
+    response = client.post(f'/api/projects/{project.id}/export/editable-pptx',
+                           json={'export_mode': 'svg_layers'})
+    assert response.status_code == 200, response.get_json()
+    run = ExportRun.query.filter_by(project_id=project.id).first()
+    payload = _json.loads(run.request_json)
+    assert payload['options']['export_mode'] == 'svg_layers'
+    assert payload['pages'][0].get('text', '') == ''

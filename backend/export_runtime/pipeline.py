@@ -64,7 +64,8 @@ def execute(payload, emit):
             from services.svg_layering_export import run_svg_layering_export
             return run_svg_layering_export(
                 app, image_paths, str(root / 'result.pptx'),
-                [page.get('text') or '' for page in payload['pages']], emit)
+                [page.get('text') or '' for page in payload['pages']], emit,
+                workspace=str(root), ancestors=payload.get('ancestors', []))
     identities = fingerprints(config, options)
     with app.app_context():
         from services.ai_providers import _get_model_type_provider_config

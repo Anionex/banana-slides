@@ -12,6 +12,7 @@ talks to the network.
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import math
 import re
@@ -81,14 +82,27 @@ class SvgLayeringError(RuntimeError):
 # ---------------------------------------------------------------------------
 # Prompt / request helpers
 # ---------------------------------------------------------------------------
+_COPY_MARKERS = re.compile(r"---\s*页面文字\s*---(.*?)---\s*页面文字结束\s*---", re.DOTALL)
+_MD_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+
+
+def extract_copy_block(text: str) -> str:
+    """Return the page copy: the block between the page-copy markers, with
+    markers and trailing asset markdown removed.
+
+    The description prompt allows Markdown image references after the closing
+    marker, so the markers must be extracted rather than trimmed at the edges.
+    """
+    if not text:
+        return ""
+    match = _COPY_MARKERS.search(text)
+    value = match.group(1) if match else text
+    return _MD_IMAGE.sub("", value)
+
+
 def split_verbatim_lines(text: str) -> List[str]:
     """Normalise the page's text description into verbatim prompt lines."""
-    if not text:
-        return []
-    value = text.strip()
-    value = re.sub(r"^---\s*页面文字\s*---\s*", "", value)
-    value = re.sub(r"\s*---\s*页面文字结束\s*---$", "", value)
-    return [line.strip() for line in value.splitlines() if line.strip()]
+    return [line.strip() for line in extract_copy_block(text).splitlines() if line.strip()]
 
 
 def build_svg_prompt(text_lines: Optional[List[str]] = None) -> str:
@@ -361,14 +375,14 @@ def _bezier2(p0, p1, p2, steps: int = 10):
     return points
 
 
-def svg_path_to_subpaths(d: str) -> List[List[Tuple[float, float]]]:
-    """Parse an SVG path into polylines (curves are sampled into segments)."""
+def svg_path_to_subpaths(d: str) -> List[Tuple[List[Tuple[float, float]], bool]]:
+    """Parse an SVG path into ``(points, closed)`` polylines (curves sampled)."""
     tokens = re.findall(r"[MmLlHhVvCcSsQqTtAaZz]|-?\d*\.?\d+(?:[eE][-+]?\d+)?", d or "")
     index = 0
     cur = (0.0, 0.0)
     start = (0.0, 0.0)
     last_ctrl = None
-    subpaths: List[List[Tuple[float, float]]] = []
+    subpaths: List[Tuple[List[Tuple[float, float]], bool]] = []
     current: List[Tuple[float, float]] = []
     command = None
 
@@ -385,7 +399,7 @@ def svg_path_to_subpaths(d: str) -> List[List[Tuple[float, float]]]:
             if command in "Zz":
                 if current:
                     current.append(start)
-                    subpaths.append(current)
+                    subpaths.append((current, True))
                     current = []
                 cur = start
                 last_ctrl = None
@@ -399,8 +413,8 @@ def svg_path_to_subpaths(d: str) -> List[List[Tuple[float, float]]]:
                 x, y = number(), number()
                 if relative:
                     x, y = cur[0] + x, cur[1] + y
-                if current:
-                    subpaths.append(current)
+                if len(current) > 1:
+                    subpaths.append((current, False))
                 current = [(x, y)]
                 cur = start = (x, y)
                 command = "l" if relative else "L"
@@ -463,8 +477,8 @@ def svg_path_to_subpaths(d: str) -> List[List[Tuple[float, float]]]:
         except (IndexError, ValueError):
             break
     if len(current) > 1:
-        subpaths.append(current)
-    return [path for path in subpaths if len(path) > 2]
+        subpaths.append((current, False))
+    return [item for item in subpaths if len(item[0]) > (2 if item[1] else 1)]
 
 
 # ---------------------------------------------------------------------------
@@ -642,48 +656,74 @@ class LayeredSvgSlideBuilder:
             return
         x = parse_length(element.get("x"), 0.0)
         y = parse_length(element.get("y"), 0.0)
-        x1, y1 = apply_matrix(matrix, x, y)
-        x2, y2 = apply_matrix(matrix, x + width, y + height)
-        left, top = min(x1, x2), min(y1, y2)
-        pw, ph = abs(x2 - x1), abs(y2 - y1)
+        a, b, c, d, _, _ = matrix
+        scale_x, scale_y = math.hypot(a, b), math.hypot(c, d)
+        if scale_x <= 0 or scale_y <= 0:
+            return
+        pw, ph = width * scale_x, height * scale_y
         if pw < 1 or ph < 1:
             return
+        # A rotated image keeps its rotation: place the picture by its
+        # transformed centre and rotate the box instead of using a diagonal.
+        center_x, center_y = apply_matrix(matrix, x + width / 2.0, y + height / 2.0)
+        left = self._to_x(center_x - pw / 2.0)
+        top = self._to_y(center_y - ph / 2.0)
         self.count["image"] += 1
         picture = self.slide.shapes.add_picture(
-            io.BytesIO(data), Emu(self._to_x(left)), Emu(self._to_y(top)),
+            io.BytesIO(data), Emu(left), Emu(top),
             Emu(int(pw * self.scale)), Emu(int(ph * self.scale)))
+        angle = math.degrees(math.atan2(b, a))
+        if abs(angle) > 0.01:
+            picture.rotation = angle % 360
         picture.name = f"图片 {self.count['image']}"
 
     # -- text ---------------------------------------------------------------
     def _collect_text_lines(self, element: ET.Element, base_style: Style):
-        """Split a <text> into lines; <tspan x/y/dy> starts a new line."""
+        """Split a <text> into lines; a tspan with x/y/dy starts a new line.
+
+        Nested tspans are walked recursively so inline-styled spans keep their
+        text, tails and inherited styles.
+        """
         base_x = parse_length(element.get("x"), 0.0)
         base_y = parse_length(element.get("y"), 0.0)
         lines: List[Dict] = []
-        current = None
-        if element.text and element.text.strip():
-            current = {"x": base_x, "y": base_y, "runs": [(element.text, base_style)]}
-            lines.append(current)
-        for child in list(element):
-            if _local(child.tag) != "tspan":
-                continue
-            style = self._merge_style(base_style, child)
-            if current is None or child.get("dy") is not None or child.get("y") is not None:
-                if current is None:
-                    new_y = parse_length(child.get("y"), base_y)
-                    new_x = parse_length(child.get("x"), base_x)
-                else:
-                    new_y = (parse_length(child.get("y"), base_y)
-                             if child.get("y") is not None
-                             else current["y"] + parse_length(child.get("dy"), 0.0))
-                    new_x = (parse_length(child.get("x"), current["x"])
-                             if child.get("x") is not None else current["x"])
-                current = {"x": new_x, "y": new_y, "runs": []}
-                lines.append(current)
-            if child.text:
-                current["runs"].append((child.text, style))
-            if child.tail and child.tail.strip():
-                current["runs"].append((child.tail, base_style))
+        state: Dict[str, Optional[Dict]] = {"current": None}
+
+        def start_line(line_x: float, line_y: float) -> Dict:
+            line = {"x": line_x, "y": line_y, "runs": []}
+            lines.append(line)
+            state["current"] = line
+            return line
+
+        def walk(node: ET.Element, style: Style) -> None:
+            if node.text and node.text.strip():
+                line = state["current"] or start_line(base_x, base_y)
+                line["runs"].append((node.text, style))
+            for child in list(node):
+                if _local(child.tag) != "tspan":
+                    continue
+                child_style = self._merge_style(style, child)
+                previous = state["current"]
+                relocates = any(child.get(attr) is not None for attr in ("x", "y", "dy"))
+                if relocates or state["current"] is None:
+                    anchor = previous or {"x": base_x, "y": base_y}
+                    line_x = (parse_length(child.get("x"), anchor["x"])
+                              if child.get("x") is not None else anchor["x"])
+                    if child.get("y") is not None:
+                        line_y = parse_length(child.get("y"), anchor["y"])
+                    elif child.get("dy") is not None:
+                        line_y = anchor["y"] + parse_length(child.get("dy"), 0.0)
+                    else:
+                        line_y = anchor["y"]
+                    start_line(line_x, line_y)
+                walk(child, child_style)
+                if child.tail and child.tail.strip():
+                    target = previous if (relocates and previous is not None) else state["current"]
+                    if target is not None:
+                        target["runs"].append((child.tail, style))
+                        state["current"] = target
+
+        walk(element, base_style)
         return lines
 
     def _add_text(self, element: ET.Element, matrix, style) -> None:
@@ -802,7 +842,11 @@ class LayeredSvgSlideBuilder:
 
     def _add_shape(self, element: ET.Element, tag: str, matrix, style) -> None:
         fill_value = style.get("fill")
-        color, grad_alpha = self._resolve_fill(fill_value) if fill_value else (None, None)
+        if fill_value is None:
+            # SVG's initial fill is black; only an explicit `none` disables it.
+            color, grad_alpha = "000000", None
+        else:
+            color, grad_alpha = self._resolve_fill(fill_value)
         stroke_color, stroke_w, stroke_alpha = self._stroke_info(style, matrix)
         if color is None and stroke_color is None:
             return
@@ -857,14 +901,14 @@ class LayeredSvgSlideBuilder:
                 self.count["shape"] += 1
                 connector.name = f"形状 {self.count['shape']}"
             elif tag == "path":
-                for subpath in svg_path_to_subpaths(element.get("d") or ""):
-                    if len(subpath) < 3:
+                for subpath, closed in svg_path_to_subpaths(element.get("d") or ""):
+                    if len(subpath) < (3 if closed else 2):
                         continue
                     points = [apply_matrix(matrix, px, py) for px, py in subpath]
                     emu_points = [(self._to_x(px), self._to_y(py)) for px, py in points]
                     freeform = self.slide.shapes.build_freeform(
                         emu_points[0][0], emu_points[0][1], scale=1.0)
-                    freeform.add_line_segments(emu_points[1:], close=True)
+                    freeform.add_line_segments(emu_points[1:], close=closed)
                     shape = freeform.convert_to_shape()
                     self._style_shape(shape, color, style, grad_alpha,
                                       stroke_color, stroke_w, stroke_alpha)
@@ -961,13 +1005,45 @@ def _image_mime(path: str, default: str = "image/png") -> str:
         return default
 
 
+def _find_cached_svg(search_dirs, key: str) -> Optional[str]:
+    """Return a previously generated SVG for *key* if it is still parseable."""
+    for directory in search_dirs:
+        candidate = Path(directory) / f"{key}.svg"
+        if not candidate.is_file():
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8")
+            ET.fromstring(text)
+        except (OSError, ET.ParseError):
+            continue
+        return text
+    return None
+
+
+def _store_cached_svg(cache_dir: Optional[Path], key: str, svg_text: str) -> None:
+    """Persist one validated page SVG so a retry can resume without re-calling."""
+    if cache_dir is None:
+        return
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        target = cache_dir / f"{key}.svg"
+        temp = target.with_name(f".{target.name}.tmp")
+        temp.write_text(svg_text, encoding="utf-8")
+        temp.replace(target)
+    except OSError:
+        pass
+
+
 def run_svg_layering_export(app, image_paths: List[str], output_path: str,
-                            page_texts: Optional[List[str]], emit) -> dict:
+                            page_texts: Optional[List[str]], emit,
+                            workspace: Optional[str] = None, ancestors=()) -> dict:
     """Worker-side entry point for ``export_mode='svg_layers'``.
 
     Converts every page image with the configured Gemini provider and writes
     the assembled deck to *output_path*.  Returns the manifest consumed by
-    ``export_runtime.tasks.publish``.
+    ``export_runtime.tasks.publish``.  Generated SVGs are cached per (image,
+    prompt) under ``<workspace>/svg_layers`` and looked up in ancestor
+    workspaces first, so a resumed export reuses completed pages.
     """
     from export_runtime.checkpoints import file_hash
     from services.ai_providers import _get_model_type_provider_config, _resolve_setting
@@ -993,28 +1069,40 @@ def run_svg_layering_export(app, image_paths: List[str], output_path: str,
     builder = LayeredSvgSlideBuilder()
     total = len(image_paths)
     texts = list(page_texts or [])
+    cache_dir = Path(workspace) / "svg_layers" if workspace else None
+    search_dirs = ([cache_dir] if cache_dir else []) + [
+        Path(ancestor) / "svg_layers" for ancestor in (ancestors or ())]
+    reused = 0
     for index, path in enumerate(image_paths):
         emit({"event": "progress", "stage": "svg_layers",
               "label": f"第 {index + 1}/{total} 页：生成分层 SVG",
               "percent": int(100 * index / max(total, 1))})
         text = texts[index] if index < len(texts) else ""
-        try:
-            svg_text = client.generate(
-                Path(path).read_bytes(),
-                prompt=build_svg_prompt(split_verbatim_lines(text)),
-                aspect_ratio=nearest_aspect_ratio(*Image.open(path).size),
-                mime_type=_image_mime(path),
-            )
-        except SvgLayeringError as exc:
-            raise ExportError(
-                f"第 {index + 1} 页 SVG 分层生成失败：{exc}",
-                error_type="service", error_code="SVG_LAYERING_FAILED",
-                stage="svg_layers") from exc
-        except Exception as exc:  # noqa: BLE001 - surface as an export error
-            raise ExportError(
-                f"第 {index + 1} 页 SVG 分层生成失败：{type(exc).__name__}: {exc}",
-                error_type="service", error_code="SVG_LAYERING_FAILED",
-                stage="svg_layers") from exc
+        prompt = build_svg_prompt(split_verbatim_lines(text))
+        cache_key = hashlib.sha256(
+            (file_hash(path) + "\n" + prompt).encode("utf-8")).hexdigest()
+        svg_text = _find_cached_svg(search_dirs, cache_key)
+        if svg_text is not None:
+            reused += 1
+        else:
+            try:
+                svg_text = client.generate(
+                    Path(path).read_bytes(),
+                    prompt=prompt,
+                    aspect_ratio=nearest_aspect_ratio(*Image.open(path).size),
+                    mime_type=_image_mime(path),
+                )
+            except SvgLayeringError as exc:
+                raise ExportError(
+                    f"第 {index + 1} 页 SVG 分层生成失败：{exc}",
+                    error_type="service", error_code="SVG_LAYERING_FAILED",
+                    stage="svg_layers") from exc
+            except Exception as exc:  # noqa: BLE001 - surface as an export error
+                raise ExportError(
+                    f"第 {index + 1} 页 SVG 分层生成失败：{type(exc).__name__}: {exc}",
+                    error_type="service", error_code="SVG_LAYERING_FAILED",
+                    stage="svg_layers") from exc
+            _store_cached_svg(cache_dir, cache_key, svg_text)
         try:
             counts = builder.add_svg(svg_text)
         except ET.ParseError as exc:
@@ -1036,4 +1124,5 @@ def run_svg_layering_export(app, image_paths: List[str], output_path: str,
         "warnings": [],
         "warning_details": {},
         "reused_nodes": [],
+        "reused_svg_pages": reused,
     }
