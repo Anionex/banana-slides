@@ -95,6 +95,12 @@
 
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
 
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>：初月はわずか <strong>$19.9</strong>。<strong>約 $190 相当の Claude 利用クレジット</strong>と、<strong>4 コア・メモリ 8 GB・ストレージ 120 GB・固定グローバル IP を備えた、中国本土外の 24 時間稼働の専用クラウドサーバー</strong>が含まれます。追加契約なしで Claude Code と Codex を利用できます。</p>
+
+<p>クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
+
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
+
 <p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><img src="./assets/huoshan.png" alt="火山引擎" width="160"></a></p>
 
 <p>本プロジェクトをスポンサーしてくださった <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a> に感謝いたします！海外の主要な公式 API と比較して低価格でコストパフォーマンスが高く、生成結果も同等です。中国国内から直接接続でき、特別なネットワーク環境は不要です。購読後は、Banana Slides に限らず、日常的な使用や他の互換ツールでも利用可能です。</p>
@@ -670,6 +676,12 @@ DeepWikiで直接質問することも可能です
 <p>本プロジェクトをスポンサーしてくださった <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> に感謝いたします！AIHubMix は、安定した高並列の AI 大規模モデル API 統合プラットフォームです。1つの API キーで Claude、GPT、Gemini、DeepSeek などの主要モデルにアクセスでき、複数のプロトコルに対応しています。</p>
 
 <p>登録の際、海外ユーザーは <a href="https://aihubmix.com/?aff=17EC">AIHubMix 入口</a> を、中国本土のユーザーは <a href="https://inferera.com/?aff=17EC">Inferera 入口</a> をご利用ください。</p>
+
+
+
+<p><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><strong>AIHubMix Cloud</strong></a>：初月はわずか <strong>$19.9</strong>。<strong>約 $190 相当の Claude 利用クレジット</strong>と、<strong>4 コア・メモリ 8 GB・ストレージ 120 GB・固定グローバル IP を備えた、中国本土外の 24 時間稼働の専用クラウドサーバー</strong>が含まれます。追加契約なしで Claude Code と Codex を利用できます。</p>
+
+<p>クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。</p>
 
 
 
