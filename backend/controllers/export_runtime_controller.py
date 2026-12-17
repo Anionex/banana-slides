@@ -1,5 +1,6 @@
 """HTTP boundary for durable editable exports and explicit checkpoint resume."""
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -13,6 +14,44 @@ from models import db, Project, Page, Task, ExportRun
 from utils import bad_request, not_found, error_response, success_response, get_filtered_pages
 from export_runtime.checkpoints import digest, file_hash
 from export_runtime.tasks import ACTIVE, PREFIX, runtime_root, workspace, owner_alive, reconcile
+
+
+_COPY_MARKERS = re.compile(r'---\s*页面文字\s*---(.*?)---\s*页面文字结束\s*---', re.DOTALL)
+_MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+
+
+def _verbatim_page_text(page) -> str:
+    """Text copy of a page used by the SVG layering prompt (best effort).
+
+    The copy lives between the page-copy markers; Markdown image references
+    appended after the closing marker are asset metadata, not slide copy.
+    """
+    try:
+        content = page.get_description_content()
+    except Exception:  # noqa: BLE001 - text copy is optional
+        content = None
+    if not isinstance(content, dict):
+        return ''
+    text = content.get('text')
+    if not isinstance(text, str):
+        return ''
+    match = _COPY_MARKERS.search(text)
+    value = match.group(1) if match else text
+    value = _MD_IMAGE.sub('', value)
+    return '\n'.join(line.strip() for line in value.splitlines() if line.strip())
+
+
+def _description_matches_image(page) -> bool:
+    """Whether the description still belongs to the selected image version.
+
+    Image edits create a new PageImageVersion without rewriting the page
+    description, so the copy is only authoritative for the first version.
+    """
+    try:
+        current = page.image_versions.filter_by(is_current=True).first()
+    except Exception:  # noqa: BLE001 - fall back to the conservative answer
+        return False
+    return current is None or (getattr(current, 'version_number', 0) or 0) <= 1
 
 
 def create_export(project_id):
@@ -77,8 +116,8 @@ def create_export(project_id):
                     return bad_request('page_ids must be a nonempty list of unique page IDs')
                 mode = data.get('export_mode', 'full')
                 depth, workers = data.get('max_depth', 1), data.get('max_workers', 4)
-                if mode not in ('simple', 'full'):
-                    return bad_request("export_mode must be 'full' or 'simple'")
+                if mode not in ('simple', 'full', 'svg_layers'):
+                    return bad_request("export_mode must be 'full', 'simple' or 'svg_layers'")
                 if type(depth) is not int or not 1 <= depth <= 5:
                     return bad_request('max_depth must be an integer between 1 and 5')
                 if type(workers) is not int or not 1 <= workers <= 16:
@@ -111,7 +150,11 @@ def create_export(project_id):
                 path = Path(files.get_absolute_path(page.generated_image_path))
                 if not path.is_file():
                     return bad_request(f'Selected page image is missing: {page.id}')
-                inputs.append({'id': page.id, 'path': str(path.resolve()), 'sha256': file_hash(path)})
+                entry = {'id': page.id, 'path': str(path.resolve()), 'sha256': file_hash(path)}
+                if options.get('export_mode') == 'svg_layers' and _description_matches_image(page):
+                    # Verbatim page copy keeps the model from re-wording live text.
+                    entry['text'] = _verbatim_page_text(page)
+                inputs.append(entry)
             task = Task(id=task_id, project_id=project_id, task_type='EXPORT_EDITABLE_PPTX', status='PENDING')
             task.set_progress({'export_mode': options['export_mode'], 'pipeline_version': 1,
                                'resumable': True, 'page_ids': [p.id for p in pages],
