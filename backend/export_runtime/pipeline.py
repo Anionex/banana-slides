@@ -59,6 +59,12 @@ def execute(payload, emit):
         image_paths.append(str(destination))
     atomic_json(root / 'sources.json', [{'page_id': p['id'], 'sha256': p['sha256']}
                                       for p in payload['pages']])
+    if options.get('export_mode') == 'svg_layers':
+        with app.app_context():
+            from services.svg_layering_export import run_svg_layering_export
+            return run_svg_layering_export(
+                app, image_paths, str(root / 'result.pptx'),
+                [page.get('text') or '' for page in payload['pages']], emit)
     identities = fingerprints(config, options)
     with app.app_context():
         from services.ai_providers import _get_model_type_provider_config
