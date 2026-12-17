@@ -94,6 +94,42 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(self.run_sync()['calls'], 0)
         self.assertEqual(path.read_text(), before)
 
+    def test_protected_only_edit_updates_translations_without_model(self):
+        old_image = '<img width="312" src="https://example.com/old.png">'
+        new_image = '<img width="353" height="472" src="https://example.com/new.png">'
+        self.source['usage'] += old_image + '\n\n'
+        self.write_source()
+        self.run_sync()
+
+        target = self.root / 'README_EN.md'
+        editorial = target.read_text().replace('打开项目。', 'Carefully edited English wording.')
+        target.write_text(editorial)
+        self.calls.clear()
+        self.source['usage'] = self.source['usage'].replace(old_image, new_image)
+        self.write_source()
+
+        plan = self.run_sync(plan=True)
+        self.assertEqual(plan['calls'], 0)
+        self.assertEqual(plan['languages']['en']['refresh_protected'], ['usage'])
+        self.assertEqual(target.read_text(), editorial)
+        with self.assertRaisesRegex(ValueError, 'Stale generated UI/state'):
+            self.run_sync(check=True)
+        self.assertEqual(self.run_sync()['calls'], 0)
+        self.assertFalse(self.calls)
+        self.assertEqual(target.read_text(), editorial.replace(old_image, new_image))
+        self.assertEqual(self.run_sync(check=True)['changed_files'], [])
+
+    def test_ambiguous_protected_edit_falls_back_to_translation(self):
+        url = 'https://example.com/old'
+        self.source['usage'] += f'[说明]({url}) 与 [详情]({url})。\n\n'
+        self.write_source()
+        self.run_sync()
+        self.calls.clear()
+        self.source['usage'] = self.source['usage'].replace(url, 'https://example.com/new', 1)
+        self.write_source()
+        self.assertEqual(self.run_sync(plan=True)['calls'], 2)
+        self.assertEqual(self.run_sync()['calls'], 2)
+
     def test_failure_does_not_overwrite_any_edition_or_state(self):
         self.run_sync()
         paths = [self.root / name for name in ['README_EN.md', 'README_JA.md', syncer.STATE]]

@@ -283,6 +283,8 @@
 ### Docker Compose 사용🐳
 Docker Compose로 프런트엔드와 백엔드 서비스를 빠르게 시작할 수 있습니다.
 
+> **클라우드 서버가 필요하신가요?** [Tencent Cloud 국제 사이트의 서버 프로모션](https://curl.qcloud.com/OFeBt31D)을 확인한 뒤 아래 단계에 따라 배포하세요.
+
 <details>
   <summary>📒 Windows/macOS 사용자 안내</summary>
 
@@ -582,7 +584,7 @@ npm run dev
 
 새로운 기능 제안이나 피드백은 언제나 환영합니다~
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/0d861ee6-ab31-48b8-851d-11c6eb6d8669" />
+<img width="353" height="472" alt="image" src="https://github.com/user-attachments/assets/932b132d-1ab4-481d-ba5e-a8bb8bb2fc1b" />
 
 
 작가의 소셜 미디어를 팔로우해 보세요. 본 프로젝트 및 AI와 관련된 정보를 공유합니다:

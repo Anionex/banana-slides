@@ -289,6 +289,8 @@ This is the simplest method, requiring no Docker installation or project downloa
 ### Using Docker Compose 🐳
 Quickly start front-end and back-end services via Docker Compose.
 
+> **Need a cloud server?** Check out the [Tencent Cloud International server promotion](https://curl.qcloud.com/OFeBt31D), then follow the deployment steps below.
+
 <details>
   <summary>📒 Instructions for Windows/Mac Users</summary>
 
@@ -602,7 +604,7 @@ Open your browser to access and use the application.
 
 Feel free to suggest new features or provide feedback in the group!
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/0d861ee6-ab31-48b8-851d-11c6eb6d8669" />
+<img width="353" height="472" alt="image" src="https://github.com/user-attachments/assets/932b132d-1ab4-481d-ba5e-a8bb8bb2fc1b" />
 
 
 Feel free to follow the author on social media, where I will share updates about this project and information regarding AI:
