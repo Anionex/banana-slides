@@ -596,7 +596,7 @@ Abra o navegador e acesse para usar a aplicação.
 
 Sinta-se à vontade para sugerir novas funcionalidades ou dar feedback no grupo~
 
-<img width="353" height="472" alt="image" src="https://github.com/user-attachments/assets/932b132d-1ab4-481d-ba5e-a8bb8bb2fc1b" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
 
 
 Siga o autor nas redes sociais, onde compartilharei informações sobre este projeto e sobre IA:

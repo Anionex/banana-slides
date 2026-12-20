@@ -596,7 +596,7 @@ npm run dev
 
 グループ内での新機能の提案やフィードバックをお待ちしています〜
 
-<img width="353" height="472" alt="image" src="https://github.com/user-attachments/assets/932b132d-1ab4-481d-ba5e-a8bb8bb2fc1b" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
 
 
 著者のSNSのフォローもぜひお願いします。このプロジェクトやAIに関する情報をシェアしています：
