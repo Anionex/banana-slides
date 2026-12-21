@@ -679,6 +679,125 @@ class TestProjectUpdate:
         assert data['data']['project_title'] == '新的项目标题'
         assert data['data']['idea_prompt'] == before_data['data']['idea_prompt']
 
+    def test_update_project_reorders_all_pages(self, client, sample_project):
+        """测试完整 pages_order 正常更新页面顺序并保持唯一连续的 order_index"""
+        project_id = sample_project['project_id']
+
+        empty_reorder = client.put(f'/api/projects/{project_id}', json={'pages_order': []})
+        assert_success_response(empty_reorder)
+
+        created_ids = []
+        for idx, title in enumerate(['Page A', 'Page B', 'Page C']):
+            res = client.post(f'/api/projects/{project_id}/pages', json={
+                'order_index': idx,
+                'outline_content': {'title': title, 'points': []},
+            })
+            created_ids.append(assert_success_response(res, 201)['data']['page_id'])
+
+        new_order = [created_ids[2], created_ids[0], created_ids[1]]
+        response = client.put(f'/api/projects/{project_id}', json={
+            'pages_order': new_order,
+        })
+        updated = assert_success_response(response)['data']
+        assert [(p['page_id'], p['order_index']) for p in updated['pages']] == [
+            (created_ids[2], 0),
+            (created_ids[0], 1),
+            (created_ids[1], 2),
+        ]
+
+        fetched = assert_success_response(client.get(f'/api/projects/{project_id}'))['data']
+        assert [(p['page_id'], p['order_index']) for p in fetched['pages']] == [
+            (created_ids[2], 0),
+            (created_ids[0], 1),
+            (created_ids[1], 2),
+        ]
+
+    def test_update_project_rejects_partial_pages_order_without_mutating_state(self, client):
+        """不完整的 pages_order 应返回 400，且不产生重复 order_index 或污染同请求其他字段"""
+        create_res = client.post('/api/projects', json={
+            'creation_type': 'idea',
+            'idea_prompt': 'Partial reorder test',
+        })
+        project_id = assert_success_response(create_res, 201)['data']['project_id']
+        assert_success_response(client.put(
+            f'/api/projects/{project_id}',
+            json={'project_title': 'Original Title'},
+        ))
+
+        page_a = assert_success_response(client.post(f'/api/projects/{project_id}/pages', json={
+            'order_index': 0,
+            'part': 'Alpha',
+            'outline_content': {'title': 'A', 'points': []},
+        }), 201)['data']
+        page_b = assert_success_response(client.post(f'/api/projects/{project_id}/pages', json={
+            'order_index': 1,
+            'part': 'Beta',
+            'outline_content': {'title': 'B', 'points': []},
+        }), 201)['data']
+
+        for partial_order in ([page_b['page_id']], []):
+            response = client.put(f'/api/projects/{project_id}', json={
+                'project_title': 'Should Not Persist',
+                'pages_order': partial_order,
+            })
+            err = assert_error_response(response, 400)
+            assert err['error']['code'] == 'INVALID_REQUEST'
+
+        fetched = assert_success_response(client.get(f'/api/projects/{project_id}'))['data']
+        assert fetched['project_title'] == 'Original Title'
+        assert [(p['page_id'], p['order_index'], p['part']) for p in fetched['pages']] == [
+            (page_a['page_id'], 0, 'Alpha'),
+            (page_b['page_id'], 1, 'Beta'),
+        ]
+
+    def test_update_project_rejects_duplicate_unknown_or_invalid_pages_order(
+        self, client, sample_project
+    ):
+        """重复、跨项目/未知 ID 或非字符串数组的 pages_order 应被拒绝且保持原顺序不变"""
+        project_id = sample_project['project_id']
+        page_a = assert_success_response(client.post(f'/api/projects/{project_id}/pages', json={
+            'order_index': 0,
+            'outline_content': {'title': 'A', 'points': []},
+        }), 201)['data']
+        page_b = assert_success_response(client.post(f'/api/projects/{project_id}/pages', json={
+            'order_index': 1,
+            'outline_content': {'title': 'B', 'points': []},
+        }), 201)['data']
+
+        other_project_id = assert_success_response(client.post('/api/projects', json={
+            'creation_type': 'idea',
+            'idea_prompt': 'Other project',
+        }), 201)['data']['project_id']
+        foreign_page = assert_success_response(client.post(
+            f'/api/projects/{other_project_id}/pages',
+            json={'order_index': 0, 'outline_content': {'title': 'Foreign', 'points': []}},
+        ), 201)['data']
+
+        invalid_orders = [
+            [page_a['page_id'], page_a['page_id']],
+            [page_b['page_id'], page_a['page_id'], page_b['page_id']],
+            [page_b['page_id'], 'non-existent-page-id'],
+            ['non-existent-page-id', page_a['page_id'], page_b['page_id']],
+            [page_b['page_id'], foreign_page['page_id']],
+            None,
+            'not-a-list',
+            [123, 456],
+            [''],
+        ]
+
+        for invalid_order in invalid_orders:
+            response = client.put(f'/api/projects/{project_id}', json={
+                'pages_order': invalid_order,
+            })
+            err = assert_error_response(response, 400)
+            assert err['error']['code'] == 'INVALID_REQUEST'
+
+        fetched = assert_success_response(client.get(f'/api/projects/{project_id}'))['data']
+        assert [(p['page_id'], p['order_index']) for p in fetched['pages']] == [
+            (page_a['page_id'], 0),
+            (page_b['page_id'], 1),
+        ]
+
 
 class TestProjectDelete:
     """项目删除测试"""

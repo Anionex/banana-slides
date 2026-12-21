@@ -354,6 +354,33 @@ def update_project(project_id):
             return not_found('Project')
         
         data = request.get_json()
+        if not isinstance(data, dict):
+            return bad_request("Request body must be a JSON object")
+
+        normalized_aspect_ratio = None
+        if 'image_aspect_ratio' in data:
+            try:
+                normalized_aspect_ratio = normalize_aspect_ratio(data['image_aspect_ratio'])
+            except ValueError as e:
+                return bad_request(str(e))
+
+        pages_order = None
+        pages_map = None
+        if 'pages_order' in data:
+            pages_order = data['pages_order']
+            if not isinstance(pages_order, list) or not all(
+                isinstance(page_id, str) and page_id for page_id in pages_order
+            ):
+                return bad_request("pages_order must be an array of page IDs")
+            if len(set(pages_order)) != len(pages_order):
+                return bad_request("pages_order must not contain duplicate page IDs")
+
+            project_pages = Page.query.filter_by(project_id=project_id).all()
+            pages_map = {page.id: page for page in project_pages}
+            if any(page_id not in pages_map for page_id in pages_order):
+                return bad_request("pages_order contains unknown page IDs for this project")
+            if len(pages_order) != len(pages_map):
+                return bad_request("pages_order must include all pages of the project")
 
         # Update project_title if provided
         if 'project_title' in data:
@@ -386,11 +413,8 @@ def update_project(project_id):
             project.template_style = data['template_style']
         
         # Update aspect ratio if provided
-        if 'image_aspect_ratio' in data:
-            try:
-                project.image_aspect_ratio = normalize_aspect_ratio(data['image_aspect_ratio'])
-            except ValueError as e:
-                return bad_request(str(e))
+        if normalized_aspect_ratio is not None:
+            project.image_aspect_ratio = normalized_aspect_ratio
 
         # Update export settings if provided
         if 'export_extractor_method' in data:
@@ -403,26 +427,21 @@ def update_project(project_id):
             project.enable_icon_subject_extraction = bool(data['enable_icon_subject_extraction'])
         
         # Update page order if provided
-        if 'pages_order' in data:
-            pages_order = data['pages_order']
-            # Optimization: batch query all pages to update, avoiding N+1 queries
-            pages_to_update = Page.query.filter(
-                Page.id.in_(pages_order),
-                Page.project_id == project_id
-            ).all()
-            
-            # Create page_id -> page mapping for O(1) lookup
-            pages_map = {page.id: page for page in pages_to_update}
-            
-            # Batch update order
+        if pages_order is not None:
             for index, page_id in enumerate(pages_order):
-                if page_id in pages_map:
-                    pages_map[page_id].order_index = index
+                pages_map[page_id].order_index = index
         
         project.updated_at = datetime.utcnow()
         db.session.commit()
+        if pages_order is not None:
+            db.session.expire(project, ['pages'])
         
         return success_response(project.to_dict(include_pages=True))
+
+    except BadRequest as e:
+        db.session.rollback()
+        logger.warning("update_project: Invalid JSON body - %s", e)
+        return bad_request("Invalid JSON in request body")
     
     except Exception as e:
         db.session.rollback()

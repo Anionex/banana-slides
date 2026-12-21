@@ -57,3 +57,26 @@ def test_batch_import_keeps_omitted_and_explicit_parts(client, sample_project):
     ]})
     assert response.status_code == 201, response.get_json()
     assert [page['part'] for page in response.get_json()['data']] == [None, None, '', 'Section B']
+
+
+def test_partial_pages_order_rejected_and_full_reorder_keeps_part_inheritance_unambiguous(
+    client, sample_project
+):
+    project_id = sample_project['project_id']
+    page_a = create(client, project_id, 0, part='Alpha')
+    page_b = create(client, project_id, 1, part='Beta')
+
+    partial = client.put(
+        f'/api/projects/{project_id}',
+        json={'pages_order': [page_b['page_id']]},
+    )
+    assert partial.status_code == 400, partial.get_json()
+
+    full = client.put(
+        f'/api/projects/{project_id}',
+        json={'pages_order': [page_b['page_id'], page_a['page_id']]},
+    )
+    assert full.status_code == 200, full.get_json()
+
+    inserted = create(client, project_id, 1)
+    assert inserted['part'] == 'Beta'
