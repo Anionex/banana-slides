@@ -87,27 +87,29 @@
 
 <br>
 
-<p><a href="https://aihubmix.com/?aff=17EC"><img src="./assets/logo_aihubmix.png" alt="AIHubMix" width="160"></a></p>
-
-<p>Thanks to <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> for sponsoring this project! AIHubMix is a stable, high-concurrency AI large model API aggregation platform. A single API Key provides access to mainstream models such as Claude, GPT, Gemini, and DeepSeek, supporting multiple protocols. </p>
-
-<p>When registering, overseas users please use the <a href="https://aihubmix.com/?aff=17EC">AIHubMix portal</a>, and users in Mainland China please use the <a href="https://inferera.com/?aff=17EC">Inferera portal</a>.</p>
-
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
-
-<h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> AIHubMix Cloud</a></h3>
-
-<p>Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
-
-<p>Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
-
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><img src="./assets/huoshan.png" alt="火山引擎" width="160"></a></p>
-
-<p>Thanks to <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">Volcengine</a> for sponsoring this project! Compared to major overseas official APIs, it offers lower prices and higher cost-effectiveness with similar generation results. It provides direct domestic connection, requiring no special network environment. Once subscribed, it can also be used for daily tasks and other compatible tools, not limited to Banana Slides.</p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">View offers and subscribe →</a></p>
+<table>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/logo_aihubmix-compact.png"><img src="./assets/readme/logo_aihubmix.png" alt="AIHubMix" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      Thanks to <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> for sponsoring this project! AIHubMix is a stable, high-concurrency AI large model API aggregation platform. A single API Key provides access to mainstream models such as Claude, GPT, Gemini, and DeepSeek, supporting multiple protocols.<br>
+      When registering, overseas users please use the <a href="https://aihubmix.com/?aff=17EC">AIHubMix portal</a>, and users in Mainland China please use the <a href="https://inferera.com/?aff=17EC">Inferera portal</a>.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.<br>
+      Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><picture><source media="(max-width: 740px)" srcset="./assets/readme/huoshan-compact.png"><img src="./assets/readme/huoshan.png" alt="火山引擎" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      Thanks to <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">Volcengine</a> for sponsoring this project! Compared to major overseas official APIs, it offers lower prices and higher cost-effectiveness with similar generation results. It provides direct domestic connection, requiring no special network environment. Once subscribed, it can also be used for daily tasks and other compatible tools, not limited to Banana Slides.<br>
+      <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">View offers and subscribe →</a>
+    </td>
+  </tr>
+</table>
 
 > Want to sponsor this project? Please send an email to davidyang042@gmail.com.
 </details>
@@ -688,27 +690,29 @@ Thanks to the following friends for their generous sponsorship and support of th
 
 <br>
 
-<p><a href="https://aihubmix.com/?aff=17EC">AIHubMix</a></p>
-
-<p>Thanks to <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> for sponsoring this project! AIHubMix is a stable, high-concurrency AI large model API aggregation platform. A single API Key provides access to mainstream models such as Claude, GPT, Gemini, and DeepSeek, supporting multiple protocols. </p>
-
-<p>When registering, overseas users please use the <a href="https://aihubmix.com/?aff=17EC">AIHubMix portal</a>, and users in Mainland China please use the <a href="https://inferera.com/?aff=17EC">Inferera portal</a>.</p>
-
-
-
-<h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> AIHubMix Cloud</a></h3>
-
-<p>Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.</p>
-
-<p>Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.</p>
-
-
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a></p>
-
-<p>Thanks to <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">Volcengine</a> for sponsoring this project! Compared to major overseas official APIs, it offers lower prices and higher cost-effectiveness with similar generation results. It provides direct domestic connection, requiring no special network environment. Once subscribed, it can also be used for daily tasks and other compatible tools, not limited to Banana Slides.</p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">View offers and subscribe →</a></p>
+<table>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/?aff=17EC">AIHubMix</a></td>
+    <td>
+      Thanks to <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> for sponsoring this project! AIHubMix is a stable, high-concurrency AI large model API aggregation platform. A single API Key provides access to mainstream models such as Claude, GPT, Gemini, and DeepSeek, supporting multiple protocols.<br>
+      When registering, overseas users please use the <a href="https://aihubmix.com/?aff=17EC">AIHubMix portal</a>, and users in Mainland China please use the <a href="https://inferera.com/?aff=17EC">Inferera portal</a>.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td>
+      Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.<br>
+      Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a></td>
+    <td>
+      Thanks to <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">Volcengine</a> for sponsoring this project! Compared to major overseas official APIs, it offers lower prices and higher cost-effectiveness with similar generation results. It provides direct domestic connection, requiring no special network environment. Once subscribed, it can also be used for daily tasks and other compatible tools, not limited to Banana Slides.<br>
+      <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">View offers and subscribe →</a>
+    </td>
+  </tr>
+</table>
 
 <blockquote><p>Want to sponsor this project? Please send an email to <a href="mailto:davidyang042@gmail.com">davidyang042@gmail.com</a>.</p></blockquote>
 

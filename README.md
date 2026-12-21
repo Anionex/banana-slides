@@ -88,27 +88,29 @@
 
 <br>
 
-<p><a href="https://aihubmix.com/?aff=17EC"><img src="./assets/logo_aihubmix.png" alt="AIHubMix" width="160"></a></p>
-
-<p>感谢 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> 赞助本项目！AIHubMix 是稳定、高并发的 AI 大模型 API 聚合平台，一个 API Key 即可接入 Claude、GPT、Gemini、DeepSeek 等主流模型，兼容多种协议。</p>
-
-<p>注册时，海外用户请使用 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 入口</a>，中国大陆用户请使用 <a href="https://inferera.com/?aff=17EC">Inferera 入口</a>。</p>
-
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
-
-<h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> AIHubMix Cloud</a></h3>
-
-<p>首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。</p>
-
-<p>额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。</p>
-
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><img src="./assets/huoshan.png" alt="火山引擎" width="160"></a></p>
-
-<p>感谢 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a> 赞助了本项目！相比海外主流官方 API 价格更低、性价比更高，生成效果接近；国内直连，无需特殊网络环境。订阅后还能用于日常使用和其他兼容工具，不局限于 Banana Slides。</p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">查看优惠并订阅 →</a></p>
+<table>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/logo_aihubmix-compact.png"><img src="./assets/readme/logo_aihubmix.png" alt="AIHubMix" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      感谢 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> 赞助本项目！AIHubMix 是稳定、高并发的 AI 大模型 API 聚合平台，一个 API Key 即可接入 Claude、GPT、Gemini、DeepSeek 等主流模型，兼容多种协议。<br>
+      注册时，海外用户请使用 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 入口</a>，中国大陆用户请使用 <a href="https://inferera.com/?aff=17EC">Inferera 入口</a>。
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。<br>
+      额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><picture><source media="(max-width: 740px)" srcset="./assets/readme/huoshan-compact.png"><img src="./assets/readme/huoshan.png" alt="火山引擎" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      感谢 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a> 赞助了本项目！相比海外主流官方 API 价格更低、性价比更高，生成效果接近；国内直连，无需特殊网络环境。订阅后还能用于日常使用和其他兼容工具，不局限于 Banana Slides。<br>
+      <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">查看优惠并订阅 →</a>
+    </td>
+  </tr>
+</table>
 
 > 想赞助本项目？请发送邮件至 davidyang042@gmail.com。
 </details>
@@ -699,27 +701,29 @@ npm run dev
 
 <br>
 
-<p><a href="https://aihubmix.com/?aff=17EC">AIHubMix</a></p>
-
-<p>感谢 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> 赞助本项目！AIHubMix 是稳定、高并发的 AI 大模型 API 聚合平台，一个 API Key 即可接入 Claude、GPT、Gemini、DeepSeek 等主流模型，兼容多种协议。</p>
-
-<p>注册时，海外用户请使用 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 入口</a>，中国大陆用户请使用 <a href="https://inferera.com/?aff=17EC">Inferera 入口</a>。</p>
-
-
-
-<h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> AIHubMix Cloud</a></h3>
-
-<p>首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。</p>
-
-<p>额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。</p>
-
-
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a></p>
-
-<p>感谢 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a> 赞助了本项目！相比海外主流官方 API 价格更低、性价比更高，生成效果接近；国内直连，无需特殊网络环境。订阅后还能用于日常使用和其他兼容工具，不局限于 Banana Slides。</p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">查看优惠并订阅 →</a></p>
+<table>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/?aff=17EC">AIHubMix</a></td>
+    <td>
+      感谢 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a> 赞助本项目！AIHubMix 是稳定、高并发的 AI 大模型 API 聚合平台，一个 API Key 即可接入 Claude、GPT、Gemini、DeepSeek 等主流模型，兼容多种协议。<br>
+      注册时，海外用户请使用 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 入口</a>，中国大陆用户请使用 <a href="https://inferera.com/?aff=17EC">Inferera 入口</a>。
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td>
+      首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。<br>
+      额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a></td>
+    <td>
+      感谢 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a> 赞助了本项目！相比海外主流官方 API 价格更低、性价比更高，生成效果接近；国内直连，无需特殊网络环境。订阅后还能用于日常使用和其他兼容工具，不局限于 Banana Slides。<br>
+      <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">查看优惠并订阅 →</a>
+    </td>
+  </tr>
+</table>
 
 <blockquote><p>想赞助本项目？请发送邮件至 <a href="mailto:davidyang042@gmail.com">davidyang042@gmail.com</a>。</p></blockquote>
 

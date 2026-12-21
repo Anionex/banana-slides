@@ -87,27 +87,29 @@
 
 <br>
 
-<p><a href="https://aihubmix.com/?aff=17EC"><img src="./assets/logo_aihubmix.png" alt="AIHubMix" width="160"></a></p>
-
-<p>본 프로젝트를 후원해 주신 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a>에 감사드립니다! AIHubMix는 안정적이고 높은 동시 처리를 지원하는 AI 대형 모델 API 통합 플랫폼으로, 하나의 API Key로 Claude, GPT, Gemini, DeepSeek 등 주요 모델을 사용할 수 있으며 다양한 프로토콜과 호환됩니다. </p>
-
-<p>가입 시 해외 사용자는 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 입구</a>를, 중국 본토 사용자는 <a href="https://inferera.com/?aff=17EC">Inferera 입구</a>를 이용해 주세요. </p>
-
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
-
-<h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><img src="./assets/aihubmix-cloud-icon.png" width="38" height="28" align="absmiddle" alt=""> AIHubMix Cloud</a></h3>
-
-<p>첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.</p>
-
-<p>크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.</p>
-
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/section-rule-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./assets/readme/section-rule-light.svg"><img src="./assets/readme/section-rule-light.svg" alt="" width="838" height="20"></picture></p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><img src="./assets/huoshan.png" alt="火山引擎" width="160"></a></p>
-
-<p>본 프로젝트를 후원해 주신 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">화산엔진</a>에 감사드립니다! 해외 주요 공식 API와 비교하여 가격이 더 저렴하고 가성비가 높으며, 생성 효과가 비슷합니다. 중국 내에서 직접 연결이 가능하여 특수한 네트워크 환경이 필요하지 않습니다. 구독 후에는 Banana Slides뿐만 아니라 일상적인 용도 및 기타 호환 도구에서도 사용할 수 있습니다. </p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">혜택 확인 및 구독하기 →</a></p>
+<table>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/logo_aihubmix-compact.png"><img src="./assets/readme/logo_aihubmix.png" alt="AIHubMix" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      본 프로젝트를 후원해 주신 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a>에 감사드립니다! AIHubMix는 안정적이고 높은 동시 처리를 지원하는 AI 대형 모델 API 통합 플랫폼으로, 하나의 API Key로 Claude, GPT, Gemini, DeepSeek 등 주요 모델을 사용할 수 있으며 다양한 프로토콜과 호환됩니다.<br>
+      가입 시 해외 사용자는 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 입구</a>를, 중국 본토 사용자는 <a href="https://inferera.com/?aff=17EC">Inferera 입구</a>를 이용해 주세요.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.<br>
+      크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides"><picture><source media="(max-width: 740px)" srcset="./assets/readme/huoshan-compact.png"><img src="./assets/readme/huoshan.png" alt="火山引擎" width="100%" align="absmiddle"></picture></a></td>
+    <td>
+      본 프로젝트를 후원해 주신 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">화산엔진</a>에 감사드립니다! 해외 주요 공식 API와 비교하여 가격이 더 저렴하고 가성비가 높으며, 생성 효과가 비슷합니다. 중국 내에서 직접 연결이 가능하여 특수한 네트워크 환경이 필요하지 않습니다. 구독 후에는 Banana Slides뿐만 아니라 일상적인 용도 및 기타 호환 도구에서도 사용할 수 있습니다.<br>
+      <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">혜택 확인 및 구독하기 →</a>
+    </td>
+  </tr>
+</table>
 
 > 본 프로젝트를 후원하고 싶으신가요? davidyang042@gmail.com으로 이메일을 보내주세요.
 </details>
@@ -664,27 +666,29 @@ DeepWiki에서 직접 질문하실 수도 있습니다.
 
 <br>
 
-<p><a href="https://aihubmix.com/?aff=17EC">AIHubMix</a></p>
-
-<p>본 프로젝트를 후원해 주신 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a>에 감사드립니다! AIHubMix는 안정적이고 높은 동시 처리를 지원하는 AI 대형 모델 API 통합 플랫폼으로, 하나의 API Key로 Claude, GPT, Gemini, DeepSeek 등 주요 모델을 사용할 수 있으며 다양한 프로토콜과 호환됩니다. </p>
-
-<p>가입 시 해외 사용자는 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 입구</a>를, 중국 본토 사용자는 <a href="https://inferera.com/?aff=17EC">Inferera 입구</a>를 이용해 주세요. </p>
-
-
-
-<h3><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"> AIHubMix Cloud</a></h3>
-
-<p>첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.</p>
-
-<p>크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.</p>
-
-
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a></p>
-
-<p>본 프로젝트를 후원해 주신 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">화산엔진</a>에 감사드립니다! 해외 주요 공식 API와 비교하여 가격이 더 저렴하고 가성비가 높으며, 생성 효과가 비슷합니다. 중국 내에서 직접 연결이 가능하여 특수한 네트워크 환경이 필요하지 않습니다. 구독 후에는 Banana Slides뿐만 아니라 일상적인 용도 및 기타 호환 도구에서도 사용할 수 있습니다. </p>
-
-<p><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">혜택 확인 및 구독하기 →</a></p>
+<table>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/?aff=17EC">AIHubMix</a></td>
+    <td>
+      본 프로젝트를 후원해 주신 <a href="https://aihubmix.com/?aff=17EC">AIHubMix</a>에 감사드립니다! AIHubMix는 안정적이고 높은 동시 처리를 지원하는 AI 대형 모델 API 통합 플랫폼으로, 하나의 API Key로 Claude, GPT, Gemini, DeepSeek 등 주요 모델을 사용할 수 있으며 다양한 프로토콜과 호환됩니다.<br>
+      가입 시 해외 사용자는 <a href="https://aihubmix.com/?aff=17EC">AIHubMix 입구</a>를, 중국 본토 사용자는 <a href="https://inferera.com/?aff=17EC">Inferera 입구</a>를 이용해 주세요.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td>
+      첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.<br>
+      크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.
+    </td>
+  </tr>
+  <tr>
+    <td width="21.5%" align="center" valign="middle"><a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">火山引擎</a></td>
+    <td>
+      본 프로젝트를 후원해 주신 <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">화산엔진</a>에 감사드립니다! 해외 주요 공식 API와 비교하여 가격이 더 저렴하고 가성비가 높으며, 생성 효과가 비슷합니다. 중국 내에서 직접 연결이 가능하여 특수한 네트워크 환경이 필요하지 않습니다. 구독 후에는 Banana Slides뿐만 아니라 일상적인 용도 및 기타 호환 도구에서도 사용할 수 있습니다.<br>
+      <a href="https://www.volcengine.com/activity/ai618?utm_campaign=hw&utm_content=hw&utm_medium=devrel_tool_web&utm_source=OWO&utm_term=banana-slides">혜택 확인 및 구독하기 →</a>
+    </td>
+  </tr>
+</table>
 
 <blockquote><p>본 프로젝트를 후원하고 싶으신가요? <a href="mailto:davidyang042@gmail.com">davidyang042@gmail.com</a>으로 이메일을 보내주세요.</p></blockquote>
 
