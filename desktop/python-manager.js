@@ -1,4 +1,6 @@
 const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const http = require('http');
 const readline = require('readline');
@@ -64,8 +66,13 @@ async function startBackend(dataRoot) {
   const ffmpegExe = path.join(ffmpegDir, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
   const pathEnvSeparator = process.platform === 'win32' ? ';' : ':';
 
+  // Finder can launch the app in /, where LazyLLM's default .temp is read-only.
+  const lazyTempDir = process.env.LAZYLLM_TEMP_DIR
+    ? null
+    : fs.mkdtempSync(path.join(os.tmpdir(), 'banana-slides-lazyllm-'));
   const env = {
     ...process.env,
+    LAZYLLM_TEMP_DIR: lazyTempDir || process.env.LAZYLLM_TEMP_DIR,
     PATH: [ffmpegDir, process.env.PATH].filter(Boolean).join(pathEnvSeparator),
     BACKEND_PORT: '0',
     DATABASE_PATH: path.join(dataDir, 'database.db'),
@@ -83,6 +90,19 @@ async function startBackend(dataRoot) {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
+
+  if (lazyTempDir) {
+    // Electron may quit on exit before the stdio streams close. A failed
+    // spawn has no PID and emits close without exit.
+    const cleanupEvent = backendProcess.pid ? 'exit' : 'close';
+    backendProcess.once(cleanupEvent, () => {
+      try {
+        fs.rmSync(lazyTempDir, { recursive: true, force: true });
+      } catch (error) {
+        log.warn('[python-manager] Failed to clean LazyLLM temp directory:', error.message);
+      }
+    });
+  }
 
   backendProcess.on('error', (error) => {
     log.error('[python-manager] Failed to start backend process:', error);
