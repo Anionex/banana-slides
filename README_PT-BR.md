@@ -96,10 +96,11 @@
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
     <td>
-      Por apenas <strong>$19,90</strong> no primeiro mês, você recebe cerca de <strong>$190 em créditos de uso do Claude e da OpenAI</strong>. O cliente <strong>roda localmente de forma integrada</strong>, e você conta com um <strong>servidor em nuvem dedicado, ativo 24 horas por dia e hospedado fora da China continental, com IP público fixo</strong>. Use Claude Code e Codex sem precisar de outra assinatura.<br>
-      Quando os créditos acabarem, recarregue a qualquer momento. <strong>O uso de Claude e Codex pode sair por apenas 10% das tarifas oficiais das APIs</strong>. Transfira o contexto entre diferentes harnesses de agentes, use sua própria assinatura ou controle seu computador local remotamente pela nuvem. Feche o notebook e continue pelo celular.
+      Agradecemos à <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> por patrocinar este projeto! Por apenas <strong>$19,90</strong> no primeiro mês, você recebe cerca de <strong>$190 em créditos de uso do Claude e da OpenAI</strong>. O cliente <strong>roda localmente de forma integrada</strong>, e você conta com um <strong>servidor em nuvem dedicado, ativo 24 horas por dia e hospedado fora da China continental, com IP público fixo</strong>. Use Claude Code e Codex sem precisar de outra assinatura.<br>
+      Quando os créditos acabarem, recarregue a qualquer momento. <strong>O uso de Claude e Codex pode sair por apenas 10% das tarifas oficiais das APIs</strong>. Transfira o contexto entre diferentes harnesses de agentes, use sua própria assinatura ou controle seu computador local remotamente pela nuvem. Feche o notebook e continue pelo celular.<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">Acessar agora →</a>
     </td>
   </tr>
   <tr>
@@ -690,10 +691,11 @@ Agradecemos aos seguintes amigos pelo apoio e patrocínio voluntário ao projeto
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a></td>
     <td>
-      Por apenas <strong>$19,90</strong> no primeiro mês, você recebe cerca de <strong>$190 em créditos de uso do Claude e da OpenAI</strong>. O cliente <strong>roda localmente de forma integrada</strong>, e você conta com um <strong>servidor em nuvem dedicado, ativo 24 horas por dia e hospedado fora da China continental, com IP público fixo</strong>. Use Claude Code e Codex sem precisar de outra assinatura.<br>
-      Quando os créditos acabarem, recarregue a qualquer momento. <strong>O uso de Claude e Codex pode sair por apenas 10% das tarifas oficiais das APIs</strong>. Transfira o contexto entre diferentes harnesses de agentes, use sua própria assinatura ou controle seu computador local remotamente pela nuvem. Feche o notebook e continue pelo celular.
+      Agradecemos à <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> por patrocinar este projeto! Por apenas <strong>$19,90</strong> no primeiro mês, você recebe cerca de <strong>$190 em créditos de uso do Claude e da OpenAI</strong>. O cliente <strong>roda localmente de forma integrada</strong>, e você conta com um <strong>servidor em nuvem dedicado, ativo 24 horas por dia e hospedado fora da China continental, com IP público fixo</strong>. Use Claude Code e Codex sem precisar de outra assinatura.<br>
+      Quando os créditos acabarem, recarregue a qualquer momento. <strong>O uso de Claude e Codex pode sair por apenas 10% das tarifas oficiais das APIs</strong>. Transfira o contexto entre diferentes harnesses de agentes, use sua própria assinatura ou controle seu computador local remotamente pela nuvem. Feche o notebook e continue pelo celular.<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">Acessar agora →</a>
     </td>
   </tr>
   <tr>

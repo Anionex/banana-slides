@@ -96,10 +96,11 @@
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
     <td>
-      Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.<br>
-      Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.
+      Thanks to <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> for sponsoring this project! Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.<br>
+      Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">Visit now →</a>
     </td>
   </tr>
   <tr>
@@ -699,10 +700,11 @@ Thanks to the following friends for their generous sponsorship and support of th
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a></td>
     <td>
-      Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.<br>
-      Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.
+      Thanks to <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> for sponsoring this project! Just <strong>$19.9</strong> for the first month, with about <strong>$190 in Claude and OpenAI usage credits</strong>. The client <strong>runs seamlessly on your local machine</strong>, and you get a <strong>dedicated, always-on cloud host outside mainland China with a static public IP</strong>. Use Claude Code and Codex without a separate subscription.<br>
+      Top up anytime when you run out of credits. <strong>Claude and Codex usage can each cost as little as 10% of official API rates</strong>. Carry context across agent harnesses, bring your own subscription, or control your local computer remotely from the cloud. Close your laptop and pick up on your phone.<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">Visit now →</a>
     </td>
   </tr>
   <tr>

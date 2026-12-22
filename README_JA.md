@@ -96,10 +96,11 @@
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
     <td>
-      初月はわずか <strong>$19.9</strong>。約 <strong>$190 相当の Claude と OpenAI の利用クレジット</strong>が含まれます。クライアントは<strong>ローカル環境でシームレスに動作</strong>し、<strong>中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバー</strong>も利用できます。追加契約なしで Claude Code と Codex を利用できます。<br>
-      クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。
+      本プロジェクトをスポンサーしてくださった <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> に感謝いたします！初月はわずか <strong>$19.9</strong>。約 <strong>$190 相当の Claude と OpenAI の利用クレジット</strong>が含まれます。クライアントは<strong>ローカル環境でシームレスに動作</strong>し、<strong>中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバー</strong>も利用できます。追加契約なしで Claude Code と Codex を利用できます。<br>
+      クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">今すぐアクセス →</a>
     </td>
   </tr>
   <tr>
@@ -686,10 +687,11 @@ DeepWikiで直接質問することも可能です
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a></td>
     <td>
-      初月はわずか <strong>$19.9</strong>。約 <strong>$190 相当の Claude と OpenAI の利用クレジット</strong>が含まれます。クライアントは<strong>ローカル環境でシームレスに動作</strong>し、<strong>中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバー</strong>も利用できます。追加契約なしで Claude Code と Codex を利用できます。<br>
-      クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。
+      本プロジェクトをスポンサーしてくださった <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> に感謝いたします！初月はわずか <strong>$19.9</strong>。約 <strong>$190 相当の Claude と OpenAI の利用クレジット</strong>が含まれます。クライアントは<strong>ローカル環境でシームレスに動作</strong>し、<strong>中国本土外で 24 時間稼働する、固定グローバル IP 付きの専用クラウドサーバー</strong>も利用できます。追加契約なしで Claude Code と Codex を利用できます。<br>
+      クレジットを使い切ったらいつでも追加購入でき、<strong>Claude と Codex はいずれも公式 API 料金の 10% から利用できます</strong>。複数のエージェントハーネス間でコンテキストを引き継げるほか、既存のサブスクリプションを持ち込んだり、クラウド経由で手元の PC を遠隔操作したりできます。ノート PC を閉じても、スマートフォンから作業を続けられます。<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">今すぐアクセス →</a>
     </td>
   </tr>
   <tr>

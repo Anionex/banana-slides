@@ -96,10 +96,11 @@
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
     <td>
-      첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.<br>
-      크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.
+      본 프로젝트를 후원해 주신 <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a>에 감사드립니다! 첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.<br>
+      크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">바로가기 →</a>
     </td>
   </tr>
   <tr>
@@ -675,10 +676,11 @@ DeepWiki에서 직접 질문하실 수도 있습니다.
     </td>
   </tr>
   <tr>
-    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC&amp;utm_source=chatgpt.com">AIHubMix Cloud</a></td>
+    <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a></td>
     <td>
-      첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.<br>
-      크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.
+      본 프로젝트를 후원해 주신 <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a>에 감사드립니다! 첫 달은 <strong>$19.9</strong>이며, 약 <strong>$190 상당의 Claude 및 OpenAI 사용 크레딧</strong>이 포함됩니다. 클라이언트는 <strong>로컬 컴퓨터에서 원활하게 실행</strong>되며, <strong>고정 공인 IP가 있는 중국 본토 외 지역의 24시간 가동 전용 클라우드 서버</strong>도 제공됩니다. 별도 구독 없이 Claude Code와 Codex를 사용할 수 있습니다.<br>
+      크레딧을 모두 사용하면 언제든지 추가로 구매할 수 있습니다. <strong>Claude와 Codex 모두 공식 API 요금의 최저 10%로 이용할 수 있습니다</strong>. 여러 에이전트 하네스 간에 작업 맥락을 이어받고, 기존 구독을 연동하거나, 클라우드에서 로컬 컴퓨터를 원격 제어할 수 있습니다. 노트북을 닫고 스마트폰에서 작업을 이어가세요.<br>
+      <a href="https://aihubmix.com/cloud?aff=17EC">바로가기 →</a>
     </td>
   </tr>
   <tr>
