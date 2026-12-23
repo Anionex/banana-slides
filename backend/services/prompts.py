@@ -943,6 +943,51 @@ def get_image_generation_prompt(page_desc: str, outline_text: str,
     return prompt
 
 
+# Caps for QC reject feedback appended to regeneration prompts.
+# Keep the correction block short so it does not inflate long page briefs.
+IMAGE_QC_FEEDBACK_MAX_ISSUES = 5
+IMAGE_QC_FEEDBACK_MAX_CHARS = 800
+
+
+def format_image_qc_reject_feedback(review: Optional[Dict[str, Any]]) -> str:
+    """Turn a QC reject review into a generate-prompt correction suffix.
+
+    Returns an empty string when reason/issues are blank after normalization.
+    Callers must not invent a model-facing fallback (log formatters may still
+    use human-readable defaults separately).
+    """
+    if not review:
+        return ''
+
+    reason = (review.get('reason') or '').strip()
+    raw_issues = review.get('issues') or []
+    if isinstance(raw_issues, str):
+        raw_issues = [raw_issues]
+    elif not isinstance(raw_issues, list):
+        raw_issues = []
+    issues = [str(issue).strip() for issue in raw_issues if str(issue).strip()]
+    issues = issues[:IMAGE_QC_FEEDBACK_MAX_ISSUES]
+
+    if not reason and not issues:
+        return ''
+
+    lines = [
+        'Previous image failed quality review. The brief above remains the '
+        'authoritative instruction; regenerate a new image that fixes only '
+        'these defects (do not replace the original brief):',
+    ]
+    if reason:
+        lines.append(f'Reason: {reason}')
+    if issues:
+        lines.append('Issues:')
+        lines.extend(f'- {issue}' for issue in issues)
+
+    block = '\n'.join(lines)
+    if len(block) <= IMAGE_QC_FEEDBACK_MAX_CHARS:
+        return block
+    return block[: IMAGE_QC_FEEDBACK_MAX_CHARS - 1].rstrip() + '…'
+
+
 def get_image_edit_prompt(edit_instruction: str, original_description: str = None) -> str:
     """生成图片编辑 prompt"""
     if original_description:
