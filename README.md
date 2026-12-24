@@ -99,8 +99,7 @@
   <tr>
     <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC"><picture><source media="(max-width: 740px)" srcset="./assets/readme/aihubmix-cloud-compact.png"><img src="./assets/readme/aihubmix-cloud.png" alt="AIHubMix Cloud" width="100%" align="absmiddle"></picture></a></td>
     <td>
-      感谢 <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> 赞助本项目！AIHubMix Cloud 是一个 24 小时在线的云端 AI 编程工作站，让你随时随地通过电脑或手机使用 Claude Code、Codex 等 AI 编程工具。首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。<br>
-      额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。<br>
+      感谢 <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> 赞助本项目！AIHubMix Cloud 是一个 24 小时在线的云端 AI 编程工作站，让你随时随地通过电脑或手机使用 Claude Code、Codex 等 AI 编程工具。首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。<strong>Claude、Codex 均低至官方 API 价格的 1 折。</strong><br>
       <a href="https://aihubmix.com/cloud?aff=17EC">立即前往 →</a>
     </td>
   </tr>
@@ -713,8 +712,7 @@ npm run dev
   <tr>
     <td width="21.5%" align="center" valign="middle"><a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a></td>
     <td>
-      感谢 <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> 赞助本项目！AIHubMix Cloud 是一个 24 小时在线的云端 AI 编程工作站，让你随时随地通过电脑或手机使用 Claude Code、Codex 等 AI 编程工具。首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。<br>
-      额度用完可随时购买加油包，<strong>Claude、Codex 均低至官方 API 价格的 1 折</strong>。支持多 Harness 上下文接力、自带订阅及云端远程操控本地电脑，电脑合盖，手机接管。<br>
+      感谢 <a href="https://aihubmix.com/cloud?aff=17EC">AIHubMix Cloud</a> 赞助本项目！AIHubMix Cloud 是一个 24 小时在线的云端 AI 编程工作站，让你随时随地通过电脑或手机使用 Claude Code、Codex 等 AI 编程工具。首月仅 <strong>$19.9</strong>，内置约 <strong>$190 等值 Claude、OpenAI 使用额度</strong>。客户端支持<strong>无缝在本地运行</strong>，同时独享 <strong>24 小时在线的海外云主机 + 静态公网 IP</strong>，无需额外订阅即可使用 Claude Code、Codex。<strong>Claude、Codex 均低至官方 API 价格的 1 折。</strong><br>
       <a href="https://aihubmix.com/cloud?aff=17EC">立即前往 →</a>
     </td>
   </tr>
