@@ -141,7 +141,7 @@ def review_image_quality(
 
 
 def generate_image_until_quality_passes(
-    generate_image: Callable[[], Optional[Image.Image]],
+    generate_image: Callable[[str], Optional[Image.Image]],
     ai_service,
     generation_prompt: str,
     page_desc: str,
@@ -150,20 +150,34 @@ def generate_image_until_quality_passes(
     quality_control_enabled: bool = False,
     max_attempts: int = IMAGE_QUALITY_CONTROL_MAX_ATTEMPTS,
 ) -> Image.Image:
-    """Generate an image and, when enabled, retry until QC passes or attempts are exhausted."""
+    """Generate an image and, when enabled, retry until QC passes or attempts are exhausted.
+
+    On QC reject, the next generate receives ``base_prompt + correction_suffix``
+    built from the latest usable reject feedback. Review always judges against
+    the original ``generation_prompt``. Provider exceptions clear ``last_review``
+    for exhaustion messaging but keep prior QC feedback for the next generate.
+    """
+    from services.prompts import format_image_qc_reject_feedback
+
     attempts = max(1, int(max_attempts)) if quality_control_enabled else 1
     last_error: Optional[Exception] = None
     last_review: Optional[dict] = None
+    # Usable QC reject text for the next generate suffix only (not exhaustion text).
+    last_qc_feedback: Optional[str] = None
 
     for attempt in range(1, attempts + 1):
+        attempt_prompt = generation_prompt
+        if last_qc_feedback:
+            attempt_prompt = f"{generation_prompt}\n{last_qc_feedback}"
         try:
-            image = generate_image()
+            image = generate_image(attempt_prompt)
             if not image:
                 raise ValueError("Failed to generate image")
 
             if not quality_control_enabled:
                 return image
 
+            # Critic always reviews against the original brief, not repair notes.
             review = review_image_quality(
                 ai_service,
                 image,
@@ -178,6 +192,10 @@ def generate_image_until_quality_passes(
                 logger.info("Image quality control passed for page %s on attempt %s", page_index, attempt)
                 return image
 
+            # Overwrite with latest reject only; empty/unusable fields clear the suffix.
+            feedback = format_image_qc_reject_feedback(review)
+            last_qc_feedback = feedback or None
+
             logger.warning(
                 "Image quality control rejected page %s on attempt %s/%s: %s",
                 page_index,
@@ -188,6 +206,7 @@ def generate_image_until_quality_passes(
         except Exception as e:
             last_error = e
             last_review = None
+            # Keep last_qc_feedback so a later attempt can still carry prior QC text.
             logger.warning(
                 "Image quality control attempt %s/%s failed for page %s: %s",
                 attempt,
@@ -878,8 +897,8 @@ def generate_images_task(task_id: str, project_id: str, ai_service, file_service
                             
                             logger.info(f"🎨 Calling AI service to generate image for page {page_index}/{len(pages)}...")
                             image = generate_image_until_quality_passes(
-                                lambda: ai_service.generate_image(
-                                    prompt, page_ref_image_path, aspect_ratio, resolution,
+                                lambda p: ai_service.generate_image(
+                                    p, page_ref_image_path, aspect_ratio, resolution,
                                     additional_ref_images=page_additional_ref_images if page_additional_ref_images else None
                                 ),
                                 ai_service,
@@ -1106,8 +1125,8 @@ def generate_single_page_image_task(task_id: str, project_id: str, page_id: str,
             ):
                 logger.info(f"🎨 Generating image for page {page_id}...")
                 image = generate_image_until_quality_passes(
-                    lambda: ai_service.generate_image(
-                        prompt, ref_image_path, aspect_ratio, resolution,
+                    lambda p: ai_service.generate_image(
+                        p, ref_image_path, aspect_ratio, resolution,
                         additional_ref_images=additional_ref_images if additional_ref_images else None
                     ),
                     ai_service,
