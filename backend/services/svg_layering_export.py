@@ -329,6 +329,16 @@ def matrix_scale(matrix: Tuple[float, ...]) -> float:
     return math.sqrt(abs(a * d - b * c)) or 1.0
 
 
+def matrix_rotation(matrix: Tuple[float, ...]) -> Tuple[float, bool]:
+    """Return ``(degrees, flip_h)``: *matrix* mirrors horizontally, then rotates."""
+    a, b, c, d, _, _ = matrix
+    flipped = a * d - b * c < 0
+    angle = math.degrees(math.atan2(-b, -a) if flipped else math.atan2(b, a)) % 360
+    if min(angle, 360 - angle) <= 0.01:
+        angle = 0.0
+    return angle, flipped
+
+
 def estimate_text_width(text: str, font_size: float) -> float:
     width = 0.0
     for char in text:
@@ -639,6 +649,22 @@ class LayeredSvgSlideBuilder:
         elif tag in _SHAPE_TAGS:
             self._add_shape(element, tag, matrix, style)
 
+    def _oriented_box(self, matrix, x: float, y: float, w: float, h: float):
+        """``(center_x, center_y, width, height)`` of a transformed rectangle.
+
+        The size is measured along the rectangle's own axes. Two opposite
+        corners only describe it while it stays axis-aligned: at 45 degrees a
+        square's diagonal is vertical and the box would collapse to nothing.
+        """
+        a, b, c, d, _, _ = matrix
+        center_x, center_y = apply_matrix(matrix, x + w / 2.0, y + h / 2.0)
+        return center_x, center_y, w * math.hypot(a, b), h * math.hypot(c, d)
+
+    def _box_emu(self, box) -> Tuple[Emu, Emu, Emu, Emu]:
+        center_x, center_y, w, h = box
+        return (Emu(self._to_x(center_x - w / 2.0)), Emu(self._to_y(center_y - h / 2.0)),
+                Emu(int(w * self.scale)), Emu(int(h * self.scale)))
+
     # -- images -------------------------------------------------------------
     def _add_image(self, element: ET.Element, matrix, style) -> None:
         href = (element.get("href") or element.get(f"{{{_XLINKNS}}}href")
@@ -656,25 +682,16 @@ class LayeredSvgSlideBuilder:
             return
         x = parse_length(element.get("x"), 0.0)
         y = parse_length(element.get("y"), 0.0)
-        a, b, c, d, _, _ = matrix
-        scale_x, scale_y = math.hypot(a, b), math.hypot(c, d)
-        if scale_x <= 0 or scale_y <= 0:
+        box = self._oriented_box(matrix, x, y, width, height)
+        if box[2] < 1 or box[3] < 1:
             return
-        pw, ph = width * scale_x, height * scale_y
-        if pw < 1 or ph < 1:
-            return
-        # A rotated image keeps its rotation: place the picture by its
-        # transformed centre and rotate the box instead of using a diagonal.
-        center_x, center_y = apply_matrix(matrix, x + width / 2.0, y + height / 2.0)
-        left = self._to_x(center_x - pw / 2.0)
-        top = self._to_y(center_y - ph / 2.0)
         self.count["image"] += 1
-        picture = self.slide.shapes.add_picture(
-            io.BytesIO(data), Emu(left), Emu(top),
-            Emu(int(pw * self.scale)), Emu(int(ph * self.scale)))
-        angle = math.degrees(math.atan2(b, a))
-        if abs(angle) > 0.01:
-            picture.rotation = angle % 360
+        picture = self.slide.shapes.add_picture(io.BytesIO(data), *self._box_emu(box))
+        angle, flipped = matrix_rotation(matrix)
+        if angle:
+            picture.rotation = angle
+        if flipped:
+            picture._element.spPr.get_or_add_xfrm().set("flipH", "1")
         picture.name = f"图片 {self.count['image']}"
 
     # -- text ---------------------------------------------------------------
@@ -733,6 +750,14 @@ class LayeredSvgSlideBuilder:
         if not lines:
             return
 
+        # Lay rotated text out in its own upright frame, then turn the whole box.
+        # Mirrored text stays readable instead of being flipped.
+        angle, flipped = matrix_rotation(matrix)
+        if flipped:
+            angle = 0.0
+        if angle:
+            matrix = multiply(parse_transform(f"rotate({-angle})"), matrix)
+
         scale = matrix_scale(matrix)
         base_size = parse_length((style.get("font-size") or "").strip(), 18.0) or 18.0
         anchor = (style.get("text-anchor") or "start").strip().lower()
@@ -768,10 +793,15 @@ class LayeredSvgSlideBuilder:
         box_width = (right - left) * 1.08 + 4
         box_height = bottom - top
 
+        center = (left - 1 + box_width / 2.0, top + box_height / 2.0)
+        if angle:
+            center = apply_matrix(parse_transform(f"rotate({angle})"), *center)
+
         self.count["text"] += 1
         textbox = self.slide.shapes.add_textbox(
-            Emu(self._to_x(left - 1)), Emu(self._to_y(top)),
-            Emu(int(box_width * self.scale)), Emu(int(box_height * self.scale)))
+            *self._box_emu((*center, box_width, box_height)))
+        if angle:
+            textbox.rotation = angle
         textbox.name = f"文字 {self.count['text']}"
         frame = textbox.text_frame
         frame.word_wrap = False
@@ -856,16 +886,12 @@ class LayeredSvgSlideBuilder:
                 y = parse_length(element.get("y"), 0.0)
                 w = parse_length(element.get("width"), 0.0)
                 h = parse_length(element.get("height"), 0.0)
-                x1, y1 = apply_matrix(matrix, x, y)
-                x2, y2 = apply_matrix(matrix, x + w, y + h)
-                left, top = min(x1, x2), min(y1, y2)
-                pw, ph = abs(x2 - x1), abs(y2 - y1)
-                if pw <= 0 or ph <= 0:
+                box = self._oriented_box(matrix, x, y, w, h)
+                if box[2] <= 0 or box[3] <= 0:
                     return
                 self.count["shape"] += 1
-                shape = self.slide.shapes.add_shape(
-                    1, Emu(self._to_x(left)), Emu(self._to_y(top)),
-                    Emu(int(pw * self.scale)), Emu(int(ph * self.scale)))
+                shape = self.slide.shapes.add_shape(1, *self._box_emu(box))
+                shape.rotation = matrix_rotation(matrix)[0]
                 self._style_shape(shape, color, style, grad_alpha,
                                   stroke_color, stroke_w, stroke_alpha)
                 shape.name = f"形状 {self.count['shape']}"
@@ -876,13 +902,10 @@ class LayeredSvgSlideBuilder:
                 ry = parse_length(element.get("r") if tag == "circle" else element.get("ry"), 0.0)
                 if rx <= 0 or ry <= 0:
                     return
-                x1, y1 = apply_matrix(matrix, cx - rx, cy - ry)
-                x2, y2 = apply_matrix(matrix, cx + rx, cy + ry)
-                left, top = min(x1, x2), min(y1, y2)
+                box = self._oriented_box(matrix, cx - rx, cy - ry, rx * 2, ry * 2)
                 self.count["shape"] += 1
-                shape = self.slide.shapes.add_shape(
-                    9, Emu(self._to_x(left)), Emu(self._to_y(top)),
-                    Emu(int(abs(x2 - x1) * self.scale)), Emu(int(abs(y2 - y1) * self.scale)))
+                shape = self.slide.shapes.add_shape(9, *self._box_emu(box))
+                shape.rotation = matrix_rotation(matrix)[0]
                 self._style_shape(shape, color, style, grad_alpha,
                                   stroke_color, stroke_w, stroke_alpha)
                 shape.name = f"形状 {self.count['shape']}"
@@ -1102,7 +1125,6 @@ def run_svg_layering_export(app, image_paths: List[str], output_path: str,
                     f"第 {index + 1} 页 SVG 分层生成失败：{type(exc).__name__}: {exc}",
                     error_type="service", error_code="SVG_LAYERING_FAILED",
                     stage="svg_layers") from exc
-            _store_cached_svg(cache_dir, cache_key, svg_text)
         try:
             counts = builder.add_svg(svg_text)
         except ET.ParseError as exc:
@@ -1113,6 +1135,9 @@ def run_svg_layering_export(app, image_paths: List[str], output_path: str,
             raise ExportError(
                 f"第 {index + 1} 页的 SVG 中没有可转换的元素", error_type="service",
                 error_code="SVG_LAYERING_EMPTY", stage="svg_layers")
+        # Only cache pages that converted: a cached unusable SVG would make every
+        # resumed export fail on this page again without asking the model.
+        _store_cached_svg(cache_dir, cache_key, svg_text)
 
     emit({"event": "progress", "stage": "svg_layers", "label": "汇总 PPTX",
           "percent": 99})

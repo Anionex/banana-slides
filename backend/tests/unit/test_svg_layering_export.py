@@ -283,3 +283,109 @@ def test_edited_page_does_not_pass_stale_copy(client, app, monkeypatch):
     payload = _json.loads(run.request_json)
     assert payload['options']['export_mode'] == 'svg_layers'
     assert payload['pages'][0].get('text', '') == ''
+
+
+def _build_slide(body: str):
+    builder = LayeredSvgSlideBuilder()
+    counts = builder.add_svg(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" '
+        f'viewBox="0 0 400 400">{body}</svg>')
+    return builder.prs.slides[0].shapes, counts
+
+
+def _center(shape):
+    scale = 12192000 / 400
+    return ((shape.left + shape.width / 2) / scale, (shape.top + shape.height / 2) / scale)
+
+
+@pytest.mark.parametrize("element", [
+    '<rect x="100" y="150" width="200" height="100" transform="rotate(45 200 200)"/>',
+    '<ellipse cx="200" cy="200" rx="100" ry="50" transform="rotate(45 200 200)"/>',
+])
+def test_rotated_shapes_keep_size_and_rotation(element):
+    shapes, _ = _build_slide(element)
+    shape = shapes[0]
+    assert shape.rotation == pytest.approx(45, abs=0.1)
+    assert shape.width / shape.height == pytest.approx(2, abs=0.01)
+    assert _center(shape) == pytest.approx((200, 200), abs=0.1)
+
+
+def test_square_rotated_by_45_degrees_is_not_dropped():
+    _, counts = _build_slide(
+        '<rect x="100" y="100" width="200" height="200" transform="rotate(45 200 200)"/>')
+    assert counts["shape"] == 1
+
+
+def test_rotated_text_keeps_rotation_and_position():
+    shapes, _ = _build_slide('<text x="100" y="200" font-size="20">Diagonal</text>')
+    upright = _center(shapes[0])
+    shapes, _ = _build_slide(
+        '<text x="100" y="200" font-size="20" transform="rotate(-90 200 200)">Diagonal</text>')
+    assert shapes[0].rotation == pytest.approx(270, abs=0.1)
+    # rotate(-90) about (200, 200) maps (x, y) to (y, 400 - x)
+    assert _center(shapes[0]) == pytest.approx((upright[1], 400 - upright[0]), abs=0.1)
+
+
+def test_mirrored_image_is_flipped_not_turned_upside_down():
+    shapes, _ = _build_slide(
+        '<image x="100" y="100" width="200" height="100" transform="translate(400 0) scale(-1 1)" '
+        f'href="data:image/png;base64,{_png_base64()}"/>')
+    assert shapes[0].rotation == 0
+    assert 'flipH="1"' in shapes[0]._element.xml
+    assert _center(shapes[0]) == pytest.approx((200, 150), abs=0.1)
+
+
+def test_resume_reuses_converted_pages_but_not_empty_ones(tmp_path, monkeypatch):
+    from services import svg_layering_export as module
+    from services.export_service import ExportError
+    monkeypatch.setattr('services.ai_providers._get_model_type_provider_config',
+                        lambda *_a, **_k: {'format': 'gemini', 'api_key': 'k'})
+    monkeypatch.setattr('services.ai_providers._resolve_setting',
+                        lambda _name, default=None: default)
+    images = []
+    for index in range(2):
+        path = tmp_path / f'{index}.png'
+        Image.new('RGB', (320, 180), (index, 2, 3)).save(path)
+        images.append(str(path))
+    empty = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>'
+    replies = [SAMPLE_SVG, empty, SAMPLE_SVG]
+    calls = []
+
+    def generate(_self, *_a, **_k):
+        calls.append(1)
+        return replies[len(calls) - 1]
+
+    monkeypatch.setattr(module.SvgLayeringClient, 'generate', generate)
+    first, second = tmp_path / 'first', tmp_path / 'second'
+    with pytest.raises(ExportError):
+        module.run_svg_layering_export(None, images, str(tmp_path / 'a.pptx'), None,
+                                       lambda _event: None, workspace=str(first))
+    result = module.run_svg_layering_export(
+        None, images, str(tmp_path / 'b.pptx'), None, lambda _event: None,
+        workspace=str(second), ancestors=[str(first)])
+    assert result['pages'] == 2
+    assert result['reused_svg_pages'] == 1
+    assert len(calls) == 3  # page 1 reused, the empty page 2 requested again
+
+
+@pytest.mark.parametrize("edited_after_seconds, expected", [(0, '标题一\n副标题'), (60, '')])
+def test_copy_edited_after_the_image_is_not_passed(client, app, monkeypatch,
+                                                   edited_after_seconds, expected):
+    import json as _json
+    from datetime import datetime, timedelta
+
+    from models import db, ExportRun, PageImageVersion
+    monkeypatch.setattr('services.task_manager.task_manager.submit_task',
+                        lambda task_id, *_a, **_k: None)
+    project, page = _make_export_project(app)
+    saved_at = datetime(2026, 1, 1, 12, 0, 0)
+    db.session.add(PageImageVersion(page_id=page.id, image_path='v1/pages/0.png',
+                                    version_number=1, is_current=True, created_at=saved_at))
+    page.updated_at = saved_at + timedelta(seconds=edited_after_seconds)
+    db.session.commit()
+    response = client.post(f'/api/projects/{project.id}/export/editable-pptx',
+                           json={'export_mode': 'svg_layers'})
+    assert response.status_code == 200, response.get_json()
+    run = ExportRun.query.filter_by(project_id=project.id).first()
+    payload = _json.loads(run.request_json)
+    assert payload['pages'][0].get('text', '') == expected

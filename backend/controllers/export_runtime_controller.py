@@ -3,6 +3,7 @@ import json
 import re
 import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 
 from filelock import FileLock, Timeout
@@ -46,12 +47,22 @@ def _description_matches_image(page) -> bool:
 
     Image edits create a new PageImageVersion without rewriting the page
     description, so the copy is only authoritative for the first version.
+    Editing the description afterwards leaves the image untouched, so a page
+    saved later than its image may carry copy the image does not show. Other
+    page edits also move ``updated_at``; the model then reads the image.
     """
     try:
         current = page.image_versions.filter_by(is_current=True).first()
     except Exception:  # noqa: BLE001 - fall back to the conservative answer
         return False
-    return current is None or (getattr(current, 'version_number', 0) or 0) <= 1
+    if current is None:
+        return True
+    if (current.version_number or 0) > 1:
+        return False
+    if page.updated_at is None or current.created_at is None:
+        return True
+    # Saving an image stamps the page and the version within one commit.
+    return page.updated_at <= current.created_at + timedelta(seconds=2)
 
 
 def create_export(project_id):
