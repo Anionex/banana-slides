@@ -613,9 +613,11 @@ class FileParserService:
                 else:
                     rel_path = img_path.replace('\\', '/')
             
-            # Construct the local server URL
+            # Construct the local server URL with the full relative path.
+            # Truncating here caused silent collisions when two assets shared a short prefix;
+            # legacy short-prefix URLs remain readable via find_file_with_prefix.
             # The files are served at /files/mineru/{extract_id}/{rel_path}
-            new_url = f"/files/mineru/{extract_id}/{rel_path[:15]}.{rel_path.split('.')[-1]}" # "images/...(8)"
+            new_url = f"/files/mineru/{extract_id}/{rel_path}"
             
             logger.debug(f"Replacing image path: {img_path} -> {new_url}")
             return f"![{alt_text}]({new_url})"

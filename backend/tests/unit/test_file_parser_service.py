@@ -135,6 +135,24 @@ def test_generate_single_caption_rejects_remote_urls(remote_url):
     mock_provider.generate_with_image.assert_not_called()
 
 
+def test_replace_image_paths_keeps_full_relative_path_without_truncation():
+    """Issue #699: writes must keep the full relative path, not a 15-char stem prefix."""
+    service = FileParserService(mineru_token='test-token')
+    markdown = '\n'.join([
+        '![a](images/abcdefghijklmnop_AAAA.png)',
+        '![b](images/abcdefghijklmnop_BBBB.png)',
+        '![c](/files/images/abcdefghijklmnop_CCCC.png)',
+    ])
+
+    replaced = service._replace_image_paths(markdown, 'full.md', 'extract123')
+
+    assert '![a](/files/mineru/extract123/images/abcdefghijklmnop_AAAA.png)' in replaced
+    assert '![b](/files/mineru/extract123/images/abcdefghijklmnop_BBBB.png)' in replaced
+    assert '![c](/files/mineru/extract123/images/abcdefghijklmnop_CCCC.png)' in replaced
+    # Old truncation was rel_path[:15] + ext → images/abcdefgh.png for both AAAA/BBBB
+    assert 'images/abcdefgh.png' not in replaced
+
+
 def test_enhance_markdown_only_captions_local_mineru_images():
     """Remote and unsupported image references remain untouched and are never submitted."""
     service = FileParserService(mineru_token='test-token', provider_format='openai')
