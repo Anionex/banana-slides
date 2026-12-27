@@ -586,7 +586,8 @@ npm run dev
 
 새로운 기능 제안이나 피드백은 언제나 환영합니다~
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/00aabb18-321f-4b19-a3cb-32698cbdf90b" />
+
 
 
 작가의 소셜 미디어를 팔로우해 보세요. 본 프로젝트 및 AI와 관련된 정보를 공유합니다:

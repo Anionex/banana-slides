@@ -594,11 +594,12 @@ npm run dev
 
 <a name="community"></a>
 
-<p align="right"><a href="#user-content-readme-top">↑ トップに戻る</a></p>
+<p align="right"><a href="#user-content-readme-top"> ↑ トップに戻る </a></p>
 
 グループ内での新機能の提案やフィードバックをお待ちしています〜
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/00aabb18-321f-4b19-a3cb-32698cbdf90b" />
+
 
 
 著者のSNSのフォローもぜひお願いします。このプロジェクトやAIに関する情報をシェアしています：

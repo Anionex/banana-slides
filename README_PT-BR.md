@@ -594,11 +594,12 @@ Abra o navegador e acesse para usar a aplicação.
 
 <a name="community"></a>
 
-<p align="right"><a href="#user-content-readme-top">↑ Voltar ao topo</a></p>
+<p align="right"><a href="#user-content-readme-top"> ↑ Voltar ao topo </a></p>
 
-Sinta-se à vontade para sugerir novas funcionalidades ou dar feedback no grupo~
+Sinta-se à vontade para sugerir novas funcionalidades ou dar feedback no grupo～
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/00aabb18-321f-4b19-a3cb-32698cbdf90b" />
+
 
 
 Siga o autor nas redes sociais, onde compartilharei informações sobre este projeto e sobre IA:

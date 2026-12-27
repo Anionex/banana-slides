@@ -606,7 +606,8 @@ Open your browser to access and use the application.
 
 Feel free to suggest new features or provide feedback in the group!
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/00aabb18-321f-4b19-a3cb-32698cbdf90b" />
+
 
 
 Feel free to follow the author on social media, where I will share updates about this project and information regarding AI:
