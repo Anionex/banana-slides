@@ -84,6 +84,8 @@ const previewI18n = {
       editablePptxSimpleDesc: "表层文字可编辑，图标和图片保留为图片。",
       editablePptxFull: "完整模式",
       editablePptxFullDesc: "使用现有流程拆分文字、图片、表格等元素，尽可能支持编辑。",
+      editablePptxSvg: "SVG 分层（Nano Banana 3）",
+      editablePptxSvgDesc: "调用 Nano Banana 3 的 SVG 分层能力：文字、形状、图片图层分别转为可编辑元素，排版更接近原图。",
       editablePptxSimpleHint: "仅将表层文字转为可编辑文字，尽可能还原原有样式和位置。图标、图片等其他内容仍以图片形式保留。相比完整模式，导出更快、更稳定。",
       editablePptxSimpleHelp: "了解仅文字可编辑模式",
       editablePptxIconTransparent: "图标透明背景",
@@ -229,6 +231,8 @@ const previewI18n = {
       editablePptxSimpleDesc: "Edit surface text while icons and images remain part of the image.",
       editablePptxFull: "Full mode",
       editablePptxFullDesc: "Use the existing workflow to separate text, images, tables, and other elements for editing where possible.",
+      editablePptxSvg: "SVG layering (Nano Banana 3)",
+      editablePptxSvgDesc: "Use Nano Banana 3 SVG layering: text, shapes and image plates become separate editable elements, closer to the original design.",
       editablePptxSimpleHint: "Only surface text becomes editable, with its original styling and position restored as closely as possible. Icons, images, and other content remain part of the image. Export is faster and more reliable than Full mode.",
       editablePptxSimpleHelp: "About text-only editable mode",
       editablePptxIconTransparent: "Icon Transparent Background",
@@ -624,7 +628,7 @@ export const SlidePreview: React.FC = () => {
   const [showVideoExportDialog, setShowVideoExportDialog] = useState(false);
   const [isPreparingVideoExport, setIsPreparingVideoExport] = useState(false);
   const [showEditablePptxDialog, setShowEditablePptxDialog] = useState(false);
-  const [editablePptxMode, setEditablePptxMode] = useState<'full' | 'simple'>('simple');
+  const [editablePptxMode, setEditablePptxMode] = useState<'full' | 'simple' | 'svg_layers'>('simple');
   const [editablePptxDialogIconTransparent, setEditablePptxDialogIconTransparent] = useState(true);
   const [pptxTransitionsEnabled, setPptxTransitionsEnabled] = useState(false);
   const [pptxTransitionEffects, setPptxTransitionEffects] = useState<PptxTransitionEffect[]>(['fade']);
@@ -1667,7 +1671,7 @@ export const SlidePreview: React.FC = () => {
     options?: {
       pptxTransitionEnabled?: boolean;
       pptxTransitionEffects?: PptxTransitionEffect[];
-      editableMode?: 'full' | 'simple';
+      editableMode?: 'full' | 'simple' | 'svg_layers';
     },
   ) => {
     setExportMenuOpen(false);
@@ -2785,7 +2789,7 @@ export const SlidePreview: React.FC = () => {
             <p className="text-sm text-gray-500 dark:text-foreground-tertiary mt-1 mb-5">{t('preview.editablePptxDialogSubtitle')}</p>
             <fieldset className="space-y-1 mb-4">
               <legend className="text-sm font-medium mb-2">{t('preview.editablePptxMode')}</legend>
-              {(['simple', 'full'] as const).map((mode) => (
+              {(['simple', 'full', 'svg_layers'] as const).map((mode) => (
                 <div key={mode} className="flex items-start gap-2 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-background-hover">
                 <label className="flex flex-1 min-w-0 items-start gap-3 cursor-pointer">
                   <input
@@ -2798,8 +2802,8 @@ export const SlidePreview: React.FC = () => {
                     className="w-4 h-4 mt-0.5 border-gray-300 accent-banana-500 focus:ring-banana-500"
                   />
                   <span>
-                    <span className="block text-sm font-medium">{t(mode === 'simple' ? 'preview.editablePptxSimple' : 'preview.editablePptxFull')}</span>
-                    <span className="block text-xs text-gray-500 dark:text-foreground-tertiary mt-1 leading-relaxed">{t(mode === 'simple' ? 'preview.editablePptxSimpleDesc' : 'preview.editablePptxFullDesc')}</span>
+                    <span className="block text-sm font-medium">{t(mode === 'simple' ? 'preview.editablePptxSimple' : mode === 'full' ? 'preview.editablePptxFull' : 'preview.editablePptxSvg')}</span>
+                    <span className="block text-xs text-gray-500 dark:text-foreground-tertiary mt-1 leading-relaxed">{t(mode === 'simple' ? 'preview.editablePptxSimpleDesc' : mode === 'full' ? 'preview.editablePptxFullDesc' : 'preview.editablePptxSvgDesc')}</span>
                   </span>
                 </label>
                 {mode === 'simple' && (

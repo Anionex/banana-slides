@@ -752,7 +752,7 @@ export const exportEditablePPTX = async (
   filename?: string,
   pageIds?: string[],
   clientTaskId?: string,
-  exportMode: 'full' | 'simple' = 'full',
+  exportMode: 'full' | 'simple' | 'svg_layers' = 'full',
 ): Promise<ApiResponse<{ task_id: string }>> => {
   const response = await apiClient.post<
     ApiResponse<{ task_id: string }>
