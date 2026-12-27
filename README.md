@@ -609,7 +609,8 @@ npm run dev
 
 欢迎在群中提出新功能建议或反馈～
 
-<img width="312" alt="image" src="https://github.com/user-attachments/assets/bd7319ca-b3c3-426f-a637-03c4ef8fb016" />
+<img width="312" alt="image" src="https://github.com/user-attachments/assets/00aabb18-321f-4b19-a3cb-32698cbdf90b" />
+
 
 
 欢迎关注作者的社交媒体，我会分享有关本项目和有关AI的信息：
