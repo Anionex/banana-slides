@@ -1,7 +1,6 @@
 """Offline unit tests for opt-in lxmone.xyz provider support."""
 
 import base64
-import importlib
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +15,7 @@ from flask import Flask
 from openai import OpenAI
 from PIL import Image
 
-from config import Config
+from controllers import settings_controller
 from controllers.settings_controller import (
     _sync_settings_to_config,
     update_settings,
@@ -185,13 +184,18 @@ def test_update_settings_accepts_lxmone_provider():
 
 
 def test_settings_to_dict_and_sync_scope_lxmone_credentials(monkeypatch):
-    monkeypatch.setattr(Config, 'AI_PROVIDER_FORMAT', 'gemini')
-    monkeypatch.setattr(Config, 'GOOGLE_API_BASE', 'https://generativelanguage.googleapis.com')
-    monkeypatch.setattr(Config, 'GOOGLE_API_KEY', 'google-env-key')
-    monkeypatch.setattr(Config, 'OPENAI_API_BASE', 'https://openai-env.example/v1')
-    monkeypatch.setattr(Config, 'OPENAI_API_KEY', 'openai-env-key')
-    monkeypatch.setattr(Config, 'LXMONE_API_BASE', 'https://lxmone.xyz/v1')
-    monkeypatch.setattr(Config, 'LXMONE_API_KEY', 'lxmone-env-key')
+    # Import Config inside the test so we patch the live class even if earlier
+    # tests (e.g. test_app_factory.py) called importlib.reload(config).
+    from config import Config as LiveConfig
+
+    for cfg_cls in {LiveConfig, settings_controller.Config}:
+        monkeypatch.setattr(cfg_cls, 'AI_PROVIDER_FORMAT', 'gemini')
+        monkeypatch.setattr(cfg_cls, 'GOOGLE_API_BASE', 'https://generativelanguage.googleapis.com')
+        monkeypatch.setattr(cfg_cls, 'GOOGLE_API_KEY', 'google-env-key')
+        monkeypatch.setattr(cfg_cls, 'OPENAI_API_BASE', 'https://openai-env.example/v1')
+        monkeypatch.setattr(cfg_cls, 'OPENAI_API_KEY', 'openai-env-key')
+        monkeypatch.setattr(cfg_cls, 'LXMONE_API_BASE', 'https://lxmone.xyz/v1')
+        monkeypatch.setattr(cfg_cls, 'LXMONE_API_KEY', 'lxmone-env-key')
 
     s = Settings(ai_provider_format='lxmone')
     data = s.to_dict()
@@ -224,18 +228,62 @@ def test_settings_to_dict_and_sync_scope_lxmone_credentials(monkeypatch):
     assert app.config['OPENAI_API_KEY'] == 'openai-env-key'
 
 
+def test_env_activation_on_fresh_settings_and_openai_base_autodetect(monkeypatch):
+    """Fresh .env setup (DB fields NULL) and OpenAI-format base URL both activate lxmone."""
+    from app import _load_settings_to_config
+    from config import Config as LiveConfig
+
+    monkeypatch.setattr(LiveConfig, 'AI_PROVIDER_FORMAT', 'lxmone')
+    monkeypatch.setattr(LiveConfig, 'LXMONE_API_KEY', 'env-lxmone-key')
+    monkeypatch.setattr(LiveConfig, 'LXMONE_API_BASE', 'https://lxmone.xyz/v1')
+
+    blank_settings = Settings(
+        ai_provider_format=None,
+        api_base_url=None,
+        api_key=None,
+    )
+    monkeypatch.setattr(Settings, 'get_settings', staticmethod(lambda: blank_settings))
+
+    flask_app = Flask(__name__)
+    flask_app.config.from_object(LiveConfig)
+    with patch('services.task_manager.sync_resource_limits'):
+        _load_settings_to_config(flask_app)
+
+    assert flask_app.config['AI_PROVIDER_FORMAT'] == 'lxmone'
+    assert flask_app.config['LXMONE_API_KEY'] == 'env-lxmone-key'
+    assert flask_app.config['LXMONE_API_BASE'] == 'https://lxmone.xyz/v1'
+
+    # Existing installations using the Settings UI "OpenAI" option with
+    # api_base_url=https://lxmone.xyz/v1 also get lxmone guardrails automatically.
+    openai_app = Flask(__name__)
+    openai_app.config.update(
+        AI_PROVIDER_FORMAT='openai',
+        OPENAI_API_KEY='ui-lxmone-key',
+        OPENAI_API_BASE='https://lxmone.xyz/v1',
+    )
+    with openai_app.app_context():
+        image_provider = ai_providers.get_image_provider(model='nano-banana-3')
+    try:
+        assert image_provider._is_lxmone() is True
+        assert image_provider.client.max_retries == 0
+        assert image_provider._is_native_images_api_model() is True
+    finally:
+        image_provider.client.close()
+
+
 def test_startup_loader_restores_lxmone_without_polluting_other_providers(monkeypatch):
+    from app import _load_settings_to_config
+
     fake = Settings(
         ai_provider_format='lxmone',
         api_base_url='https://lxmone.xyz/v1',
         api_key='db-saved-lxmone-key',
     )
     monkeypatch.setattr(Settings, 'get_settings', staticmethod(lambda: fake))
-    app_module = importlib.reload(importlib.import_module('app'))
 
     flask_app = Flask(__name__)
     with patch('services.task_manager.sync_resource_limits'):
-        app_module._load_settings_to_config(flask_app)
+        _load_settings_to_config(flask_app)
 
     assert flask_app.config['AI_PROVIDER_FORMAT'] == 'lxmone'
     assert flask_app.config['LXMONE_API_BASE'] == 'https://lxmone.xyz/v1'
@@ -358,6 +406,8 @@ def test_lxmone_chat_protocol_image_post_also_single_attempt():
 
 
 def test_non_lxmone_provider_keeps_configured_retries():
+    from config import get_config
+
     provider = OpenAIImageProvider(
         api_key='other-key',
         api_base='https://api.openai.com/v1',
@@ -365,7 +415,7 @@ def test_non_lxmone_provider_keeps_configured_retries():
     )
     try:
         assert not provider._is_lxmone()
-        assert provider.client.max_retries == Config.OPENAI_MAX_RETRIES
+        assert provider.client.max_retries == get_config().OPENAI_MAX_RETRIES
     finally:
         provider.client.close()
 
