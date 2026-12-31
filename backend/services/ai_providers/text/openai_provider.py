@@ -38,7 +38,7 @@ class OpenAITextProvider(TextProvider):
         # OpenAI reasoning families use max_completion_tokens; compatible
         # Claude/Gemini and older chat models use max_tokens.
         model = self.model.lower().rsplit('/', 1)[-1]
-        key = 'max_completion_tokens' if model.startswith(('gpt-5', 'o1', 'o3', 'o4')) else 'max_tokens'
+        key = 'max_completion_tokens' if model.startswith(('gpt-5', 'gpt-6', 'o1', 'o3', 'o4')) else 'max_tokens'
         return {key: get_text_output_limit()}
 
     def generate_text(self, prompt: str, thinking_budget: int = 0) -> str:

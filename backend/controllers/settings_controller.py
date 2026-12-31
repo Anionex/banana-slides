@@ -24,7 +24,7 @@ from services.task_manager import task_manager
 from services.update_check_service import check_for_update
 
 logger = logging.getLogger(__name__)
-ALLOWED_PROVIDER_FORMATS = {"openai", "gemini", "volcengine", "lazyllm", "codex"} | LAZYLLM_VENDORS
+ALLOWED_PROVIDER_FORMATS = {"openai", "gemini", "volcengine", "lxmone", "lazyllm", "codex"} | LAZYLLM_VENDORS
 # OpenAI 兼容图片模型的质量档位；xhigh / max 需要 gpt-image-2.5 及更新模型
 ALLOWED_IMAGE_QUALITIES = ("auto", "low", "medium", "high", "xhigh", "max")
 
@@ -37,6 +37,7 @@ PROVIDER_API_CONFIG_KEYS = {
     "gemini": ("GOOGLE_API_KEY", "GOOGLE_API_BASE"),
     "openai": ("OPENAI_API_KEY", "OPENAI_API_BASE"),
     "volcengine": ("VOLCENGINE_API_KEY", "VOLCENGINE_API_BASE"),
+    "lxmone": ("LXMONE_API_KEY", "LXMONE_API_BASE"),
 }
 
 
@@ -51,9 +52,11 @@ def _provider_api_env_defaults():
         "GOOGLE_API_KEY": Config.GOOGLE_API_KEY,
         "OPENAI_API_KEY": Config.OPENAI_API_KEY,
         "VOLCENGINE_API_KEY": Config.VOLCENGINE_API_KEY,
+        "LXMONE_API_KEY": Config.LXMONE_API_KEY,
         "GOOGLE_API_BASE": Config.GOOGLE_API_BASE,
         "OPENAI_API_BASE": Config.OPENAI_API_BASE,
         "VOLCENGINE_API_BASE": Config.VOLCENGINE_API_BASE,
+        "LXMONE_API_BASE": Config.LXMONE_API_BASE,
     }
 
 
@@ -903,6 +906,8 @@ def _create_file_parser():
             caption_format = 'gemini'
         elif source_lower == 'openai':
             caption_format = 'openai'
+        elif source_lower == 'lxmone':
+            caption_format = 'lxmone'
         elif source_lower == 'codex':
             caption_format = 'codex'
         elif source_lower in LAZYLLM_VENDORS:
@@ -923,6 +928,11 @@ def _create_file_parser():
         google_base = ""
         openai_key = current_app.config.get("IMAGE_CAPTION_API_KEY") or current_app.config.get("OPENAI_API_KEY", "")
         openai_base = current_app.config.get("IMAGE_CAPTION_API_BASE") or current_app.config.get("OPENAI_API_BASE", "")
+    elif caption_format == 'lxmone':
+        google_key = ""
+        google_base = ""
+        openai_key = current_app.config.get("IMAGE_CAPTION_API_KEY") or current_app.config.get("LXMONE_API_KEY", "")
+        openai_base = current_app.config.get("IMAGE_CAPTION_API_BASE") or current_app.config.get("LXMONE_API_BASE", "")
     elif caption_format == 'codex':
         google_key = ""
         google_base = ""

@@ -13,6 +13,7 @@ Supported provider formats:
     gemini    — Google AI Studio (API key auth)
     openai    — OpenAI-compatible endpoints
     volcengine — Volcengine ModelArk Agent Plans (OpenAI-compatible)
+    lxmone    — lxmone.xyz (OpenAI-compatible, opt-in)
     anthropic — Anthropic (Claude) API
     vertex    — Google Cloud Vertex AI (service-account auth)
     lazyllm   — LazyLLM multi-vendor framework
@@ -24,6 +25,13 @@ from typing import Any, Dict, Optional
 from .text import TextProvider, GenAITextProvider, OpenAITextProvider, AnthropicTextProvider, LazyLLMTextProvider, CodexTextProvider
 from .image import ImageProvider, GenAIImageProvider, OpenAIImageProvider, AnthropicImageProvider, LazyLLMImageProvider, CodexImageProvider
 from .lazyllm_env import TEXT2IMAGE_CAPABLE_LAZYLLM_VENDORS
+from .lxmone_preset import (
+    LXMONE_BASE_URL,
+    LXMONE_IMAGE_MODELS,
+    LXMONE_PRESET,
+    LXMONE_TEXT_MODELS,
+    is_lxmone_api_base,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +40,7 @@ __all__ = [
     'ImageProvider', 'GenAIImageProvider', 'OpenAIImageProvider', 'AnthropicImageProvider', 'LazyLLMImageProvider', 'CodexImageProvider',
     'get_text_provider', 'get_image_provider', 'get_provider_format',
     'get_caption_provider', 'get_image_caption_provider_config', 'LAZYLLM_VENDORS',
+    'LXMONE_BASE_URL', 'LXMONE_IMAGE_MODELS', 'LXMONE_TEXT_MODELS', 'LXMONE_PRESET', 'is_lxmone_api_base',
 ]
 
 # LazyLLM vendor names (used to distinguish from gemini/openai formats)
@@ -154,6 +163,17 @@ def _build_provider_config() -> Dict[str, Any]:
                 "is required when AI_PROVIDER_FORMAT=volcengine."
             )
         logger.info("Provider config — format: volcengine, api_base: %s", cfg['api_base'])
+
+    elif fmt == 'lxmone':
+        cfg['api_key'] = _resolve_setting('LXMONE_API_KEY')
+        cfg['api_base'] = _resolve_setting('LXMONE_API_BASE', LXMONE_BASE_URL)
+
+        if not cfg['api_key']:
+            raise ValueError(
+                "LXMONE_API_KEY (from database settings or environment) "
+                "is required when AI_PROVIDER_FORMAT=lxmone."
+            )
+        logger.info("Provider config — format: lxmone, api_base: %s", cfg['api_base'])
 
     elif fmt == 'anthropic':
         cfg['api_key'] = _resolve_setting('ANTHROPIC_API_KEY') or _resolve_setting('OPENAI_API_KEY')
@@ -284,6 +304,20 @@ def _get_model_type_provider_config(model_type: str) -> Dict[str, Any]:
         logger.info("Per-model config — %s: volcengine, api_base: %s", model_type, api_base)
         return {'format': 'volcengine', 'api_key': api_key, 'api_base': api_base}
 
+    elif source_lower == 'lxmone':
+        api_key = (_resolve_setting(f'{prefix}_API_KEY')
+                   or _resolve_setting('LXMONE_API_KEY'))
+        api_base = (_resolve_setting(f'{prefix}_API_BASE')
+                    or _resolve_setting('LXMONE_API_BASE', LXMONE_BASE_URL))
+
+        if not api_key:
+            raise ValueError(
+                f"API key is required for {model_type} model with lxmone.xyz provider. "
+                f"Set {prefix}_API_KEY or LXMONE_API_KEY."
+            )
+        logger.info("Per-model config — %s: lxmone, api_base: %s", model_type, api_base)
+        return {'format': 'lxmone', 'api_key': api_key, 'api_base': api_base}
+
     elif source_lower == 'codex':
         oauth_token = _get_openai_oauth_token()
         if not oauth_token:
@@ -327,7 +361,7 @@ def get_caption_provider(model: str = "gemini-3-flash-preview") -> TextProvider:
     if fmt == 'anthropic':
         logger.info("Caption provider: Anthropic, model=%s", model)
         return AnthropicTextProvider(api_key=config['api_key'], api_base=config['api_base'], model=model)
-    elif fmt in ('openai', 'volcengine'):
+    elif fmt in ('openai', 'volcengine', 'lxmone'):
         logger.info("Caption provider: %s, model=%s", fmt, model)
         return OpenAITextProvider(api_key=config['api_key'], api_base=config['api_base'], model=model)
     elif fmt == 'vertex':
@@ -356,7 +390,7 @@ def get_text_provider(model: str = "gemini-3-flash-preview") -> TextProvider:
     if fmt == 'anthropic':
         logger.info("Text provider: Anthropic, model=%s", model)
         return AnthropicTextProvider(api_key=config['api_key'], api_base=config['api_base'], model=model)
-    elif fmt in ('openai', 'volcengine'):
+    elif fmt in ('openai', 'volcengine', 'lxmone'):
         logger.info("Text provider: %s, model=%s", fmt, model)
         return OpenAITextProvider(api_key=config['api_key'], api_base=config['api_base'], model=model)
     elif fmt == 'vertex':
@@ -395,7 +429,7 @@ def get_image_provider(model: str = "gemini-3-pro-image-preview") -> ImageProvid
         logger.info("Image provider: Anthropic, model=%s", model)
         logger.warning("Anthropic format is for compatible endpoints only (official API doesn't support image generation)")
         return AnthropicImageProvider(api_key=config['api_key'], api_base=config['api_base'], model=model)
-    elif fmt in ('openai', 'volcengine'):
+    elif fmt in ('openai', 'volcengine', 'lxmone'):
         logger.info("Image provider: %s, model=%s", fmt, model)
         logger.warning("%s format may not support all resolution settings; provider limits apply", fmt)
         image_api_protocol = _resolve_setting('OPENAI_IMAGE_API_PROTOCOL') or 'auto'

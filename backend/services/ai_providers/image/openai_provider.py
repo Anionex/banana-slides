@@ -19,11 +19,16 @@ import requests
 import time
 from io import BytesIO
 from typing import Optional, List
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 from openai import OpenAI
 from PIL import Image
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
 from .base import ImageProvider
+from ..lxmone_preset import (
+    is_lxmone_api_base,
+    is_lxmone_image_model,
+    is_lxmone_seedream_model,
+)
 from config import get_config
 
 logger = logging.getLogger(__name__)
@@ -31,6 +36,20 @@ logger = logging.getLogger(__name__)
 APIMART_TASK_POLL_INTERVAL = 5.0
 APIMART_TASK_TIMEOUT = 300.0
 APIMART_TASK_REQUEST_TIMEOUT = 30.0
+
+_REDIRECT_STATUS_CODES = {301, 302, 303, 307, 308}
+_CROSS_ORIGIN_STRIP_HEADERS = frozenset({'authorization', 'proxy-authorization', 'cookie'})
+_LXMONE_MAX_REDIRECTS = 5
+
+
+def _url_origin(url: str) -> tuple:
+    parsed = urlparse(url)
+    scheme = (parsed.scheme or '').lower()
+    host = (parsed.hostname or '').lower()
+    port = parsed.port
+    if port is None:
+        port = 443 if scheme == 'https' else 80
+    return (scheme, host, port)
 
 
 # Models that use the native OpenAI images API (images.generate / images.edit)
@@ -295,11 +314,14 @@ class OpenAIImageProvider(ImageProvider):
                 'xhigh' / 'max' require gpt-image-2.5 or newer; older models
                 fall back to 'high' with a warning.
         """
+        # lxmone.xyz image generation POSTs are billable per request; disable
+        # automatic SDK retries so transient errors do not duplicate charges.
+        max_retries = 0 if is_lxmone_api_base(api_base) else get_config().OPENAI_MAX_RETRIES
         self.client = OpenAI(
             api_key=api_key,
             base_url=api_base,
             timeout=get_config().OPENAI_TIMEOUT,  # set timeout from config
-            max_retries=get_config().OPENAI_MAX_RETRIES  # set max retries from config
+            max_retries=max_retries,
         )
         self.api_key = api_key
         self.api_base = api_base or ""
@@ -368,7 +390,17 @@ class OpenAIImageProvider(ImageProvider):
             or model in _DALLE_MODELS
             or model.startswith(_DOUBAO_SEEDREAM_PREFIX)
             or self._is_sensenova_image_model()
+            or (self._is_lxmone() and is_lxmone_image_model(model))
         )
+
+    def _is_lxmone(self) -> bool:
+        return is_lxmone_api_base(self.api_base)
+
+    def _single_attempt_client(self):
+        """Return an OpenAI client guaranteed to perform at most one POST attempt."""
+        if isinstance(self.client, OpenAI) and getattr(self.client, 'max_retries', 0) != 0:
+            return self.client.with_options(max_retries=0)
+        return self.client
 
     def _is_ark_seedream(self) -> bool:
         return (
@@ -545,6 +577,8 @@ class OpenAIImageProvider(ImageProvider):
             return _DALLE2_SIZE_MAP.get(aspect_ratio, '1024x1024')
         if model.startswith(_DOUBAO_SEEDREAM_PREFIX):
             return self._resolve_seedream_size(aspect_ratio, resolution)
+        if self._is_lxmone() and is_lxmone_seedream_model(model):
+            return self._resolve_seedream_size(aspect_ratio, resolution)
         return _compute_gpt_image_size(aspect_ratio, resolution)
 
     def _resolve_sensenova_size(self, aspect_ratio: str, resolution: str = '2K') -> str:
@@ -633,6 +667,8 @@ class OpenAIImageProvider(ImageProvider):
             return None          # dall-e-2 has no quality param
         if model.startswith(_DOUBAO_SEEDREAM_PREFIX):
             return None          # Volcengine Seedream does not accept a quality param
+        if self._is_lxmone() and not _is_gpt_image_model(model):
+            return None          # Non-GPT lxmone.xyz image models omit quality param
         if not _is_gpt_image_model(model):
             # Non-GPT-Image models that reach the images API (forced protocol,
             # Gemini via an OpenAI-compatible proxy) keep the previous default.
@@ -699,6 +735,57 @@ class OpenAIImageProvider(ImageProvider):
                 return self._decode_raw_string(item['url'])
         raise ValueError("images API returned neither b64_json nor url")
 
+    def _download_remote_image_lxmone(
+        self,
+        url: str,
+        headers: Optional[dict] = None,
+        timeout: float = 60.0,
+        max_redirects: int = _LXMONE_MAX_REDIRECTS,
+    ) -> Image.Image:
+        """Download a remote image URL for lxmone.xyz without credential leaks.
+
+        Disables ``trust_env`` (prevents ``~/.netrc`` leaks) and manually follows
+        redirects while stripping ``Authorization``, ``Proxy-Authorization``, and
+        ``Cookie`` headers on any cross-origin redirect.
+        """
+        current_url = url.strip()
+        initial_origin = _url_origin(current_url)
+        current_headers = dict(headers or {})
+        auth_stripped = False
+
+        with requests.Session() as session:
+            session.trust_env = False
+            for _ in range(max_redirects + 1):
+                parsed = urlparse(current_url)
+                if parsed.scheme.lower() not in ('http', 'https'):
+                    raise ValueError(f"Unsupported image download URL scheme: {parsed.scheme!r}")
+
+                if auth_stripped or _url_origin(current_url) != initial_origin:
+                    auth_stripped = True
+                    current_headers = {
+                        k: v for k, v in current_headers.items()
+                        if k.lower() not in _CROSS_ORIGIN_STRIP_HEADERS
+                    }
+
+                with session.get(
+                    current_url,
+                    headers=current_headers,
+                    timeout=timeout,
+                    stream=True,
+                    allow_redirects=False,
+                ) as resp:
+                    if resp.status_code in _REDIRECT_STATUS_CODES and resp.headers.get('Location'):
+                        current_url = urljoin(current_url, resp.headers['Location'])
+                        continue
+                    resp.raise_for_status()
+                    image = Image.open(BytesIO(resp.content))
+                    image.load()
+                    return image
+
+        raise requests.TooManyRedirects(
+            f"Exceeded {max_redirects} redirects while downloading lxmone.xyz image"
+        )
+
     def _decode_raw_string(self, raw: str) -> Image.Image:
         """Try to decode a raw string as base64 image data, data-URL, or HTTP URL."""
         raw = raw.strip()
@@ -708,6 +795,8 @@ class OpenAIImageProvider(ImageProvider):
             return Image.open(BytesIO(base64.b64decode(b64)))
         # plain HTTP(S) URL
         if raw.startswith(('http://', 'https://')):
+            if self._is_lxmone():
+                return self._download_remote_image_lxmone(raw, timeout=60.0)
             with requests.get(raw, timeout=60, stream=True) as resp:
                 resp.raise_for_status()
                 return Image.open(BytesIO(resp.content))
@@ -874,7 +963,8 @@ class OpenAIImageProvider(ImageProvider):
                     'images': [sha256(self._pil_to_png_bytes(image)).hexdigest() for image in (ref_images or [])],
                     'mask_sha256': sha256(self._pil_to_png_bytes(mask)).hexdigest() if mask else None}
         def submit():
-            raw = getattr(self.client.images.with_raw_response, action)(**kwargs)
+            client = self._single_attempt_client() if self._is_lxmone() else self.client
+            raw = getattr(client.images.with_raw_response, action)(**kwargs)
             payload = self._raw_response_payload(raw)
             task_id = self._image_task_id(payload)
             return {'task_id': task_id} if task_id else {'response': payload}
@@ -1229,7 +1319,8 @@ class OpenAIImageProvider(ImageProvider):
             logger.debug(f"Using extra_body: {extra_body}")
 
             # Use both system message (for basic providers) and extra_body (for advanced providers)
-            response = self.client.chat.completions.create(
+            client = self._single_attempt_client() if self._is_lxmone() else self.client
+            response = client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": f"aspect_ratio={aspect_ratio}, resolution={resolution}"},
@@ -1323,6 +1414,8 @@ class OpenAIImageProvider(ImageProvider):
                         image_url = markdown_matches[0]  # Use the first image URL found
                         logger.debug(f"Found Markdown image URL: {image_url}")
                         try:
+                            if self._is_lxmone():
+                                return self._download_remote_image_lxmone(image_url, timeout=30.0)
                             response = requests.get(image_url, timeout=30, stream=True)
                             response.raise_for_status()
                             image = Image.open(BytesIO(response.content))
@@ -1339,6 +1432,8 @@ class OpenAIImageProvider(ImageProvider):
                         image_url = url_matches[0]
                         logger.debug(f"Found plain image URL: {image_url}")
                         try:
+                            if self._is_lxmone():
+                                return self._download_remote_image_lxmone(image_url, timeout=30.0)
                             response = requests.get(image_url, timeout=30, stream=True)
                             response.raise_for_status()
                             image = Image.open(BytesIO(response.content))
@@ -1370,6 +1465,8 @@ class OpenAIImageProvider(ImageProvider):
                             and not any(c.isspace() for c in bare_url)
                             and bare_url not in markdown_matches + url_matches):
                         try:
+                            if self._is_lxmone():
+                                return self._download_remote_image_lxmone(bare_url, timeout=60.0)
                             response = requests.get(bare_url, timeout=60, stream=True)
                             response.raise_for_status()
                             image = Image.open(BytesIO(response.content))
