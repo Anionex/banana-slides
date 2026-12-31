@@ -290,6 +290,7 @@ def _load_settings_to_config(app):
             'gemini': ('GOOGLE_API_KEY', 'GOOGLE_API_BASE'),
             'openai': ('OPENAI_API_KEY', 'OPENAI_API_BASE'),
             'volcengine': ('VOLCENGINE_API_KEY', 'VOLCENGINE_API_BASE'),
+            'lxmone': ('LXMONE_API_KEY', 'LXMONE_API_BASE'),
         }.get(active_format)
 
         if settings.api_base_url is not None:

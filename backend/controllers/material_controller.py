@@ -113,14 +113,27 @@ def _generate_image_caption(filepath: str) -> str:
                     pass
             return ''.join(collected).strip()
 
-        elif effective_format == 'openai':
+        elif effective_format in ('openai', 'lxmone'):
             from openai import OpenAI
-            api_key = current_app.config.get('OPENAI_API_KEY', '')
+            if effective_format == 'lxmone':
+                from services.ai_providers.lxmone_preset import LXMONE_BASE_URL
+                api_key = (
+                    current_app.config.get('IMAGE_CAPTION_API_KEY')
+                    or current_app.config.get('LXMONE_API_KEY', '')
+                )
+                api_base = (
+                    current_app.config.get('IMAGE_CAPTION_API_BASE')
+                    or current_app.config.get('LXMONE_API_BASE')
+                    or LXMONE_BASE_URL
+                )
+            else:
+                api_key = current_app.config.get('OPENAI_API_KEY', '')
+                api_base = current_app.config.get('OPENAI_API_BASE') or None
             if not api_key:
                 return ""
             client = OpenAI(
                 api_key=api_key,
-                base_url=current_app.config.get('OPENAI_API_BASE') or None
+                base_url=api_base,
             )
 
             buffered = io.BytesIO()
