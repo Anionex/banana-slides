@@ -50,46 +50,10 @@ def _get_ai_provider_format(provider_format: str = None) -> str:
     return os.getenv('AI_PROVIDER_FORMAT', 'gemini').lower()
 
 
-def _default_project_root() -> Path:
-    current_file = Path(__file__).resolve()
-    backend_dir = current_file.parent.parent
-    return backend_dir.parent
-
-
 def _resolve_upload_folder(upload_folder: Optional[Union[os.PathLike, str]] = None) -> Path:
-    if upload_folder:
-        upload_path = Path(upload_folder)
-    else:
-        upload_path = None
-        try:
-            from flask import current_app, has_app_context
-            if has_app_context() and hasattr(current_app, 'config'):
-                configured_upload_folder = current_app.config.get('UPLOAD_FOLDER')
-                if (
-                    isinstance(configured_upload_folder, (str, os.PathLike))
-                    and str(configured_upload_folder)
-                ):
-                    upload_path = Path(configured_upload_folder)
-        except (RuntimeError, ImportError, TypeError, AttributeError):
-            pass
+    from utils.path_utils import resolve_upload_folder
 
-        if upload_path is None:
-            env_upload_folder = os.getenv('UPLOAD_FOLDER')
-            if env_upload_folder:
-                upload_path = Path(env_upload_folder)
-
-        if upload_path is None:
-            upload_path = _default_project_root() / 'uploads'
-
-    if not upload_path.is_absolute():
-        project_root = _default_project_root()
-        upload_path = (project_root / upload_path).resolve()
-        try:
-            upload_path.relative_to(project_root)
-        except ValueError as exc:
-            raise ValueError("Relative UPLOAD_FOLDER must stay within the project root") from exc
-
-    return upload_path.resolve()
+    return resolve_upload_folder(upload_folder)
 
 
 class FileParserService:

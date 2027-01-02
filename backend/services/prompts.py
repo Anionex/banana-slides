@@ -894,6 +894,8 @@ def get_image_generation_prompt(page_desc: str, outline_text: str,
     has_template: 是否有模板**图片**(用作 ref_image)。控制 "和模板图片严格相似" 措辞。
     page_style_text: 页级文字风格(per-page-template 决策 7)。非空时拼入显式风格段。
     """
+    # has_material_images must reflect successfully loaded refs, not merely
+    # markdown URLs extracted from the page description.
     material_images_note = ""
     if has_material_images:
         material_images_note = (

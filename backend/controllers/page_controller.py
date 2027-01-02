@@ -13,6 +13,7 @@ from services.task_manager import (
     edit_page_image_task,
     get_image_prompt_field_names,
     resolve_page_template,
+    _append_extra_fields,
 )
 from datetime import datetime
 from pathlib import Path
@@ -538,18 +539,27 @@ def generate_page_image(project_id, page_id):
                 desc_text = '\n'.join(text_content)
             else:
                 desc_text = str(text_content)
+
+        # 与 worker 一致：素材 markdown 通常在 extra_fields（如「配图与素材」），
+        # 必须先 _append_extra_fields 再提取/预检，避免漏检或误拒。
+        image_prompt_field_names = get_image_prompt_field_names()
+        material_scan_text = _append_extra_fields(
+            desc_text, desc_content, image_prompt_field_names
+        )
         
-        # 从当前页面的描述内容中提取图片 URL（在生成 prompt 之前提取，以便告知 AI）
-        additional_ref_images = []
-        has_material_images = False
-        
-        # 从描述文本中提取图片
-        if desc_text:
-            image_urls = ai_service.extract_image_urls_from_markdown(desc_text)
+        # 预检查描述中的素材引用：全部无法加载时不要提交“假成功”任务。
+        # has_material_images 仍由 worker 根据实际加载结果设置进 prompt。
+        if material_scan_text:
+            image_urls = ai_service.extract_image_urls_from_markdown(material_scan_text)
             if image_urls:
                 logger.info(f"Found {len(image_urls)} image(s) in page {page_id} description")
-                additional_ref_images = image_urls
-                has_material_images = True
+                available_refs, failed_refs = ai_service.resolve_additional_ref_images(
+                    image_urls
+                )
+                if not available_refs:
+                    return bad_request(
+                        ai_service.format_material_load_error(failed_refs)
+                    )
         
         # 合并额外要求和风格描述
         combined_requirements = project.extra_requirements or ""
@@ -573,7 +583,6 @@ def generate_page_image(project_id, page_id):
         
         # Get app instance for background task
         app = current_app._get_current_object()
-        image_prompt_field_names = get_image_prompt_field_names()
         
         # Submit background task
         task_manager.submit_task(
@@ -664,115 +673,132 @@ def edit_page_image(project_id, page_id):
         
         if not data or 'edit_instruction' not in data:
             return bad_request("edit_instruction is required")
-        
-        # Get current image path
-        current_image_path = file_service.get_absolute_path(page.generated_image_path)
-        
-        # Get original description if available
-        original_description = None
-        desc_content = page.get_description_content()
-        if desc_content:
-            # Extract text from description_content
-            original_description = desc_content.get('text') or ''
-            # If text is not available, try to construct from text_content
-            if not original_description and desc_content.get('text_content'):
-                if isinstance(desc_content['text_content'], list):
-                    original_description = '\n'.join(desc_content['text_content'])
-                else:
-                    original_description = str(desc_content['text_content'])
-        
-        # Collect additional reference images
-        additional_ref_images = []
-        
-        # 1. Add template image if requested
-        context_images = data.get('context_images', {})
-        if isinstance(context_images, dict):
-            use_template = context_images.get('use_template', False)
-        else:
-            use_template = data.get('use_template', 'false').lower() == 'true'
-        
-        if use_template:
-            template_path = file_service.get_template_path(project_id)
-            if template_path:
-                additional_ref_images.append(template_path)
-        
-        # 2. Add desc image URLs if provided
-        if isinstance(context_images, dict):
-            desc_image_urls = context_images.get('desc_image_urls', [])
-        else:
-            desc_image_urls = data.get('desc_image_urls', [])
-        
-        if desc_image_urls:
-            if isinstance(desc_image_urls, str):
-                try:
-                    desc_image_urls = json.loads(desc_image_urls)
-                except Exception:
-                    desc_image_urls = []
-            if isinstance(desc_image_urls, list):
-                additional_ref_images.extend(desc_image_urls)
-        
-        # 3. Save and add uploaded files to a persistent location
+
         temp_dir = None
-        if uploaded_files:
-            # Create a temporary directory in the project's upload folder
-            import tempfile
-            import shutil
-            from werkzeug.utils import secure_filename
-            temp_dir = Path(tempfile.mkdtemp(dir=current_app.config['UPLOAD_FOLDER']))
-            try:
-                for uploaded_file in uploaded_files:
-                    if uploaded_file.filename:
-                        # Save to temp directory
-                        temp_path = temp_dir / secure_filename(uploaded_file.filename)
-                        uploaded_file.save(str(temp_path))
-                        additional_ref_images.append(str(temp_path))
-            except Exception as e:
-                # Clean up temp directory on error
-                if temp_dir and temp_dir.exists():
-                    shutil.rmtree(temp_dir)
-                raise e
-        
-        # Create async task for image editing
-        task = Task(
-            project_id=project_id,
-            task_type='EDIT_PAGE_IMAGE',
-            status='PENDING'
-        )
-        task.set_progress({
-            'total': 1,
-            'completed': 0,
-            'failed': 0
-        })
-        db.session.add(task)
-        db.session.commit()
-        
-        # Get app instance for background task
-        app = current_app._get_current_object()
-        
-        # Submit background task
-        task_manager.submit_task(
-            task.id,
-            edit_page_image_task,
-            project_id,
-            page_id,
-            data['edit_instruction'],
-            ai_service,
-            file_service,
-            project.image_aspect_ratio,
-            current_app.config['DEFAULT_RESOLUTION'],
-            original_description,
-            additional_ref_images if additional_ref_images else None,
-            str(temp_dir) if temp_dir else None,
-            app
-        )
-        
-        # Return task_id immediately
-        return success_response({
-            'task_id': task.id,
-            'page_id': page_id,
-            'status': 'PENDING'
-        }, status_code=202)
-    
+        temp_dir_handed_off = False
+        try:
+            # Get original description if available
+            original_description = None
+            desc_content = page.get_description_content()
+            if desc_content:
+                # Extract text from description_content
+                original_description = desc_content.get('text') or ''
+                # If text is not available, try to construct from text_content
+                if not original_description and desc_content.get('text_content'):
+                    if isinstance(desc_content['text_content'], list):
+                        original_description = '\n'.join(desc_content['text_content'])
+                    else:
+                        original_description = str(desc_content['text_content'])
+
+            # Keep template separate from materials (same contract as generate_*).
+            # IMPORTANT: multipart puts files under key "context_images"; do NOT
+            # default missing form fields to {} or flat use_template/desc_image_urls
+            # are silently dropped.
+            context_images = data.get('context_images')
+            if isinstance(context_images, dict):
+                use_template = bool(context_images.get('use_template', False))
+                desc_image_urls = context_images.get('desc_image_urls', [])
+            else:
+                use_template_raw = data.get('use_template', 'false')
+                if isinstance(use_template_raw, bool):
+                    use_template = use_template_raw
+                else:
+                    use_template = str(use_template_raw).lower() == 'true'
+                desc_image_urls = data.get('desc_image_urls', [])
+
+            template_image_path = None
+            if use_template:
+                template_image_path = file_service.get_template_path(project_id) or None
+
+            material_ref_images = []
+            if desc_image_urls:
+                if isinstance(desc_image_urls, str):
+                    try:
+                        desc_image_urls = json.loads(desc_image_urls)
+                    except Exception:
+                        desc_image_urls = []
+                if isinstance(desc_image_urls, list):
+                    material_ref_images.extend(desc_image_urls)
+
+            # Save uploaded context files; treat them as materials (must load).
+            if uploaded_files:
+                import tempfile
+                import shutil
+                from werkzeug.utils import secure_filename
+                temp_dir = Path(tempfile.mkdtemp(dir=current_app.config['UPLOAD_FOLDER']))
+                try:
+                    for uploaded_file in uploaded_files:
+                        if uploaded_file.filename:
+                            temp_path = temp_dir / secure_filename(uploaded_file.filename)
+                            uploaded_file.save(str(temp_path))
+                            material_ref_images.append(str(temp_path))
+                except Exception as e:
+                    if temp_dir and temp_dir.exists():
+                        shutil.rmtree(temp_dir)
+                        temp_dir = None
+                    raise e
+
+            if material_ref_images:
+                available_refs, failed_refs = ai_service.resolve_additional_ref_images(
+                    material_ref_images
+                )
+                if not available_refs:
+                    if temp_dir and temp_dir.exists():
+                        import shutil
+                        shutil.rmtree(temp_dir, ignore_errors=True)
+                        temp_dir = None
+                    return bad_request(
+                        ai_service.format_material_load_error(failed_refs)
+                    )
+                material_ref_images = available_refs
+
+            # Create async task for image editing
+            task = Task(
+                project_id=project_id,
+                task_type='EDIT_PAGE_IMAGE',
+                status='PENDING'
+            )
+            task.set_progress({
+                'total': 1,
+                'completed': 0,
+                'failed': 0
+            })
+            db.session.add(task)
+            db.session.commit()
+
+            # Get app instance for background task
+            app = current_app._get_current_object()
+
+            # Submit background task
+            task_manager.submit_task(
+                task.id,
+                edit_page_image_task,
+                project_id,
+                page_id,
+                data['edit_instruction'],
+                ai_service,
+                file_service,
+                project.image_aspect_ratio,
+                current_app.config['DEFAULT_RESOLUTION'],
+                original_description,
+                template_image_path,
+                material_ref_images if material_ref_images else None,
+                str(temp_dir) if temp_dir else None,
+                app
+            )
+            temp_dir_handed_off = True
+
+            # Return task_id immediately
+            return success_response({
+                'task_id': task.id,
+                'page_id': page_id,
+                'status': 'PENDING'
+            }, status_code=202)
+        finally:
+            if temp_dir and not temp_dir_handed_off and Path(temp_dir).exists():
+                import shutil
+                shutil.rmtree(temp_dir, ignore_errors=True)
+
     except Exception as e:
         db.session.rollback()
         return error_response('AI_SERVICE_ERROR', str(e), 503)
