@@ -104,6 +104,19 @@ def _get_absolute_page_index(page_obj, fallback_index: Optional[int]) -> Optiona
     return order_index + 1
 
 
+def _summarize_page_errors(page_errors: List[Dict[str, str]]) -> str:
+    """Join unique per-page failure messages for task.error_message / API clients."""
+    unique_messages = []
+    seen = set()
+    for entry in page_errors:
+        message = str((entry or {}).get('error') or '').strip()
+        if not message or message in seen:
+            continue
+        seen.add(message)
+        unique_messages.append(message)
+    return '; '.join(unique_messages)
+
+
 def review_image_quality(
     ai_service,
     image: Image.Image,
@@ -818,6 +831,9 @@ def generate_images_task(task_id: str, project_id: str, ai_service, file_service
             completed = 0
             failed = 0
             resolution_mismatched = 0  # Count of resolution mismatches
+            # Keep per-page failure text so COMPLETED/FAILED tasks still expose
+            # named causes (e.g. unloadable materials) via task/progress API.
+            page_errors = []
             
             def generate_single_image(page_id, page_data, page_index):
                 """
@@ -864,7 +880,7 @@ def generate_images_task(task_id: str, project_id: str, ai_service, file_service
 
                             logger.debug(f"Got description text for page {page_id}: {desc_text[:100]}...")
                             
-                            # 从当前页面的描述内容中提取图片 URL
+                            # 从当前页面的描述内容中提取图片 URL，并只保留真正能加载的素材
                             page_additional_ref_images = []
                             has_material_images = False
                             
@@ -873,7 +889,21 @@ def generate_images_task(task_id: str, project_id: str, ai_service, file_service
                                 image_urls = ai_service.extract_image_urls_from_markdown(desc_text)
                                 if image_urls:
                                     logger.info(f"Found {len(image_urls)} image(s) in page {page_id} description")
-                                    page_additional_ref_images = image_urls
+                                    available_refs, failed_refs = ai_service.resolve_additional_ref_images(
+                                        image_urls
+                                    )
+                                    if failed_refs:
+                                        logger.warning(
+                                            "Failed to load %s material ref(s) for page %s: %s",
+                                            len(failed_refs),
+                                            page_id,
+                                            failed_refs,
+                                        )
+                                    if not available_refs:
+                                        raise FileNotFoundError(
+                                            ai_service.format_material_load_error(failed_refs)
+                                        )
+                                    page_additional_ref_images = available_refs
                                     has_material_images = True
                             
                             # Per-page-template (PRD §13): resolve image + style
@@ -958,6 +988,10 @@ def generate_images_task(task_id: str, project_id: str, ai_service, file_service
                         if error:
                             page.status = 'FAILED'
                             failed += 1
+                            page_errors.append({
+                                'page_id': page_id,
+                                'error': error,
+                            })
                             db.session.commit()
                         else:
                             # 图片已在子线程中保存并创建版本记录，这里只需要更新计数
@@ -971,22 +1005,45 @@ def generate_images_task(task_id: str, project_id: str, ai_service, file_service
                         progress = task.get_progress()
                         progress['completed'] = completed
                         progress['failed'] = failed
-                        # 第一次检测到不匹配时设置警告
-                        if resolution_mismatched > 0 and 'warning_message' not in progress:
+                        if page_errors:
+                            error_summary = _summarize_page_errors(page_errors)
+                            progress['page_errors'] = list(page_errors)
+                            # Surface named failures (material load, etc.) while
+                            # pages are still running; final status is set below.
+                            # Also mirror onto warning_message so COMPLETED partial
+                            # batches remain visible to existing UI/CLI pollers.
+                            task.error_message = error_summary
+                            progress['warning_message'] = error_summary
+                        # 第一次检测到不匹配时设置警告（不覆盖已有的页面失败文案）
+                        elif resolution_mismatched > 0 and 'warning_message' not in progress:
                             progress['warning_message'] = "图片返回分辨率与设置不符，建议使用gemini格式以避免此问题"
                         task.set_progress(progress)
                         db.session.commit()
                         logger.info(f"Image Progress: {completed}/{len(pages)} pages completed")
             
-            # Mark task as completed
+            # Mark task as completed / failed with retained page error text
             task = Task.query.get(task_id)
             if task:
-                task.status = 'COMPLETED'
+                if failed > 0 and completed == 0:
+                    task.status = 'FAILED'
+                else:
+                    task.status = 'COMPLETED'
+                progress = task.get_progress()
+                if page_errors:
+                    error_summary = _summarize_page_errors(page_errors)
+                    task.error_message = error_summary
+                    progress['page_errors'] = list(page_errors)
+                    progress['warning_message'] = error_summary
+                elif resolution_mismatched > 0 and 'warning_message' not in progress:
+                    progress['warning_message'] = "图片返回分辨率与设置不符，建议使用gemini格式以避免此问题"
+                task.set_progress(progress)
                 task.completed_at = datetime.utcnow()
                 if resolution_mismatched > 0:
                     logger.warning(f"Task {task_id} has {resolution_mismatched} resolution mismatches")
                 db.session.commit()
-                logger.info(f"Task {task_id} COMPLETED - {completed} images generated, {failed} failed")
+                logger.info(
+                    f"Task {task_id} {task.status} - {completed} images generated, {failed} failed"
+                )
             
             # Update project status
             project = Project.query.get(project_id)
@@ -1064,7 +1121,7 @@ def generate_single_page_image_task(task_id: str, project_id: str, page_id: str,
             # 将 extra_fields 拼入描述文本供图片生成使用
             desc_text = _append_extra_fields(desc_text, desc_content, image_prompt_field_names)
 
-            # 从描述文本中提取图片 URL
+            # 从描述文本中提取图片 URL，并只保留真正能加载的素材
             additional_ref_images = []
             has_material_images = False
             
@@ -1072,7 +1129,21 @@ def generate_single_page_image_task(task_id: str, project_id: str, page_id: str,
                 image_urls = ai_service.extract_image_urls_from_markdown(desc_text)
                 if image_urls:
                     logger.info(f"Found {len(image_urls)} image(s) in page {page_id} description")
-                    additional_ref_images = image_urls
+                    available_refs, failed_refs = ai_service.resolve_additional_ref_images(
+                        image_urls
+                    )
+                    if failed_refs:
+                        logger.warning(
+                            "Failed to load %s material ref(s) for page %s: %s",
+                            len(failed_refs),
+                            page_id,
+                            failed_refs,
+                        )
+                    if not available_refs:
+                        raise FileNotFoundError(
+                            ai_service.format_material_load_error(failed_refs)
+                        )
+                    additional_ref_images = available_refs
                     has_material_images = True
             
             # Per-page-template (PRD §13): resolve image + style per-page,
@@ -1182,10 +1253,14 @@ def edit_page_image_task(task_id: str, project_id: str, page_id: str,
                          edit_instruction: str, ai_service, file_service,
                          aspect_ratio: str = "16:9", resolution: str = "2K",
                          original_description: str = None,
-                         additional_ref_images: List[str] = None,
+                         template_image_path: str = None,
+                         material_ref_images: List[str] = None,
                          temp_dir: str = None, app=None):
     """
-    Background task for editing a page image
+    Background task for editing a page image.
+
+    Template and materials stay separate so a loadable template cannot mask
+    all-failed material refs (same hard-fail contract as generate_* / #703).
     
     Note: app instance MUST be passed from the request context
     """
@@ -1209,6 +1284,26 @@ def edit_page_image_task(task_id: str, project_id: str, page_id: str,
             
             # Get current image path
             current_image_path = file_service.get_absolute_path(page.generated_image_path)
+
+            # Re-probe materials independently of template; keep them on the
+            # hard-fail additional_ref_images channel (template is soft context).
+            resolved_materials: List[str] = []
+            if material_ref_images:
+                available_refs, failed_refs = ai_service.resolve_additional_ref_images(
+                    material_ref_images
+                )
+                if failed_refs:
+                    logger.warning(
+                        "Failed to load %s material ref(s) for edit page %s: %s",
+                        len(failed_refs),
+                        page_id,
+                        failed_refs,
+                    )
+                if not available_refs:
+                    raise FileNotFoundError(
+                        ai_service.format_material_load_error(failed_refs)
+                    )
+                resolved_materials = list(available_refs)
             
             def mark_generating():
                 task_obj = Task.query.get(task_id)
@@ -1233,7 +1328,8 @@ def edit_page_image_task(task_id: str, project_id: str, page_id: str,
                         aspect_ratio,
                         resolution,
                         original_description=original_description,
-                        additional_ref_images=additional_ref_images if additional_ref_images else None
+                        additional_ref_images=resolved_materials if resolved_materials else None,
+                        template_image_path=template_image_path,
                     )
             finally:
                 # Clean up temp directory if created

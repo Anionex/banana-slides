@@ -10,9 +10,9 @@ import json
 import re
 import logging
 import requests
-from typing import List, Dict, Optional, Union, Any
+from typing import List, Dict, Optional, Tuple, Union, Any
 from textwrap import dedent
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from tenacity import retry, stop_after_attempt, retry_if_exception_type
 from .prompts import (
     get_outline_generation_prompt,
@@ -218,8 +218,9 @@ class AIService:
         if not text:
             return []
         
-        # 匹配 markdown 图片语法: ![](url) 或 ![alt](url)
-        pattern = r'!\[.*?\]\((.*?)\)'
+        # 匹配 markdown 图片语法: ![](url) 或 ![alt](url)。
+        # URL 允许一层括号（如 chart (1).png），避免在第一个 ) 处截断。
+        pattern = r'!\[.*?\]\(((?:[^()]|\([^()]*\))*)\)'
         matches = re.findall(pattern, text)
         
         # 过滤掉空字符串，支持 http/https URL 和 /files/ 开头的本地路径（包括 mineru、materials 等）
@@ -247,12 +248,13 @@ class AIService:
         
         # 将 ![描述文字](url) 替换为 描述文字
         # 如果没有描述文字（空的 alt text），则完全删除该图片链接
+        # URL 同样允许一层括号，与 extract_image_urls_from_markdown 对齐。
         def replace_image(match):
             alt_text = match.group(1).strip()
             # 如果有描述文字，保留它；否则删除整个链接
             return alt_text if alt_text else ''
         
-        pattern = r'!\[(.*?)\]\([^\)]+\)'
+        pattern = r'!\[(.*?)\]\((?:(?:[^()]|\([^()]*\))*)\)'
         cleaned_text = re.sub(pattern, replace_image, text)
         
         # 清理可能产生的多余空行
@@ -395,7 +397,152 @@ class AIService:
         except Exception as e:
             logger.error(f"Failed to download image from {url}: {str(e)}")
             return None
-    
+
+    def _open_additional_ref_image(
+        self, ref_img: Union[str, Image.Image]
+    ) -> Tuple[Optional[Image.Image], bool]:
+        """
+        Open one additional reference image.
+
+        Returns:
+            (image, owned): image is the loaded PIL image (or the caller's Image),
+            owned is True when this method opened the image and the caller must close it.
+            Returns (None, False) when the ref cannot be loaded (after logging a skip).
+        """
+        if isinstance(ref_img, Image.Image):
+            return ref_img, False
+
+        if not isinstance(ref_img, str):
+            logger.warning(f"Invalid image reference: {ref_img}, skipping...")
+            return None, False
+
+        if os.path.exists(ref_img):
+            opened = self._try_open_local_image(ref_img, ref_img)
+            if opened is None:
+                return None, False
+            return opened, True
+
+        if ref_img.startswith('http://') or ref_img.startswith('https://'):
+            downloaded_img = self.download_image_from_url(ref_img)
+            if downloaded_img:
+                return downloaded_img, True
+            logger.warning(f"Failed to download image from URL: {ref_img}, skipping...")
+            return None, False
+
+        if ref_img.startswith('/files/mineru/'):
+            local_path = self._convert_mineru_path_to_local(ref_img)
+            if local_path and os.path.exists(local_path):
+                opened = self._try_open_local_image(local_path, ref_img)
+                if opened is None:
+                    return None, False
+                logger.debug(f"Loaded MinerU image from local path: {local_path}")
+                return opened, True
+            logger.warning(
+                f"MinerU image file not found (with prefix matching): {ref_img}, skipping..."
+            )
+            return None, False
+
+        if ref_img.startswith('/files/'):
+            from utils.path_utils import resolve_upload_folder
+
+            # Prefer Flask/env runtime root (desktop) over fixed get_config().UPLOAD_FOLDER.
+            upload_folder = str(resolve_upload_folder())
+            upload_folder_real = os.path.realpath(upload_folder)
+            relative_path = ref_img[len('/files/'):].lstrip('/\\')
+            local_path = os.path.realpath(os.path.join(upload_folder, relative_path))
+            try:
+                is_inside_upload_folder = (
+                    os.path.commonpath([local_path, upload_folder_real]) == upload_folder_real
+                )
+            except ValueError:
+                is_inside_upload_folder = False
+            if not is_inside_upload_folder:
+                logger.warning(f"Path traversal attempt blocked: {ref_img}, skipping...")
+                return None, False
+            if os.path.isfile(local_path):
+                opened = self._try_open_local_image(local_path, ref_img)
+                if opened is None:
+                    return None, False
+                logger.debug(f"Loaded image from local path: {local_path}")
+                return opened, True
+            logger.warning(
+                f"Local file not found or not a file: {local_path} (from {ref_img}), skipping..."
+            )
+            return None, False
+
+        logger.warning(f"Invalid image reference: {ref_img}, skipping...")
+        return None, False
+
+    @staticmethod
+    def _try_open_local_image(local_path: str, ref_label: str) -> Optional[Image.Image]:
+        """Open and fully decode a local image; unloadable files return None (never raise)."""
+        try:
+            image = Image.open(local_path)
+            # Force decode now so truncated/corrupt pixels fail here (same as download_image_from_url),
+            # not later inside generate_image/provider as a generic AI_SERVICE_ERROR.
+            image.load()
+            return image
+        except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
+            logger.warning(
+                f"Failed to open image {ref_label} ({local_path}): {exc}, skipping..."
+            )
+            return None
+
+    def resolve_additional_ref_images(
+        self,
+        additional_ref_images: Optional[List[Union[str, Image.Image]]] = None,
+        *,
+        include_remote: bool = True,
+    ) -> Tuple[List[Union[str, Image.Image]], List[str]]:
+        """
+        Probe which additional refs can actually be loaded.
+
+        Args:
+            additional_ref_images: refs to probe (paths, /files/..., URLs, or Images)
+            include_remote: when False, http(s) refs are deferred as available without
+                downloading. Use this on request-path prechecks so sequential 30s URL
+                timeouts cannot stall past the CLI/client request timeout before a
+                task id is returned; workers should keep the default True and
+                revalidate remotes themselves.
+
+        Returns:
+            (available_refs, failed_refs): available keeps the original entries that
+            load successfully (or deferred remotes when include_remote is False);
+            failed_refs are string forms of entries that did not.
+            Images opened only for probing are closed immediately.
+        """
+        available: List[Union[str, Image.Image]] = []
+        failed: List[str] = []
+        for ref_img in additional_ref_images or []:
+            if (
+                not include_remote
+                and isinstance(ref_img, str)
+                and (
+                    ref_img.startswith('http://')
+                    or ref_img.startswith('https://')
+                )
+            ):
+                # Request precheck: do not download; worker re-probes remotes.
+                available.append(ref_img)
+                continue
+            opened, owned = self._open_additional_ref_image(ref_img)
+            if opened is None:
+                failed.append(str(ref_img))
+                continue
+            if owned:
+                try:
+                    opened.close()
+                except Exception:
+                    pass
+            available.append(ref_img)
+        return available, failed
+
+    @staticmethod
+    def format_material_load_error(failed_refs: List[str]) -> str:
+        """User-visible error when description materials could not be loaded."""
+        joined = ", ".join(failed_refs) if failed_refs else "(unknown)"
+        return f"material could not be loaded: {joined}"
+
     def generate_outline(self, project_context: ProjectContext, language: str = None) -> List[Dict]:
         """
         Generate PPT outline from idea prompt
@@ -1101,7 +1248,8 @@ class AIService:
     
     def generate_image(self, prompt: str, ref_image_path: Optional[str] = None, 
                       aspect_ratio: str = "16:9", resolution: str = "2K",
-                      additional_ref_images: Optional[List[Union[str, Image.Image]]] = None) -> Optional[Image.Image]:
+                      additional_ref_images: Optional[List[Union[str, Image.Image]]] = None,
+                      context_ref_images: Optional[List[Union[str, Image.Image]]] = None) -> Optional[Image.Image]:
         """
         Generate image using configured image provider
         Based on gemini_genai.py gen_image()
@@ -1111,7 +1259,8 @@ class AIService:
             ref_image_path: Path to reference image (optional). If None, will generate based on prompt only.
             aspect_ratio: Image aspect ratio
             resolution: Image resolution (note: OpenAI format only supports 1K)
-            additional_ref_images: 额外的参考图片列表，可以是本地路径、URL 或 PIL Image 对象
+            additional_ref_images: 素材等必须尽量加载的参考图；请求了却一个都打不开时硬失败
+            context_ref_images: 模板等可选上下文参考图；打开失败只 skip，不参与硬失败判定
         
         Returns:
             PIL Image object or None if failed
@@ -1123,6 +1272,8 @@ class AIService:
             logger.debug(f"Reference image: {ref_image_path}")
             if additional_ref_images:
                 logger.debug(f"Additional reference images: {len(additional_ref_images)}")
+            if context_ref_images:
+                logger.debug(f"Context reference images: {len(context_ref_images)}")
             logger.debug(f"Config - aspect_ratio: {aspect_ratio}, resolution: {resolution}")
 
             # 构建参考图片列表
@@ -1130,73 +1281,53 @@ class AIService:
             # 只关闭此方法打开的图片，不关闭调用方传入的 PIL Image 对象
             owned_images = []
 
-            # 添加主参考图片（如果提供了路径）
-            if ref_image_path:
-                if not os.path.exists(ref_image_path):
-                    raise FileNotFoundError(f"Reference image not found: {ref_image_path}")
-                main_ref_image = Image.open(ref_image_path)
-                ref_images.append(main_ref_image)
-                owned_images.append(main_ref_image)
-
-            # 添加额外的参考图片
-            if additional_ref_images:
-                for ref_img in additional_ref_images:
-                    if isinstance(ref_img, Image.Image):
-                        # 已经是 PIL Image 对象，由调用方负责关闭
-                        ref_images.append(ref_img)
-                    elif isinstance(ref_img, str):
-                        # 可能是本地路径或 URL
-                        if os.path.exists(ref_img):
-                            # 本地路径
-                            opened = Image.open(ref_img)
-                            ref_images.append(opened)
-                            owned_images.append(opened)
-                        elif ref_img.startswith('http://') or ref_img.startswith('https://'):
-                            # URL，需要下载
-                            downloaded_img = self.download_image_from_url(ref_img)
-                            if downloaded_img:
-                                ref_images.append(downloaded_img)
-                                owned_images.append(downloaded_img)
-                            else:
-                                logger.warning(f"Failed to download image from URL: {ref_img}, skipping...")
-                        elif ref_img.startswith('/files/mineru/'):
-                            # MinerU 本地文件路径，需要转换为文件系统路径（支持前缀匹配）
-                            local_path = self._convert_mineru_path_to_local(ref_img)
-                            if local_path and os.path.exists(local_path):
-                                opened = Image.open(local_path)
-                                ref_images.append(opened)
-                                owned_images.append(opened)
-                                logger.debug(f"Loaded MinerU image from local path: {local_path}")
-                            else:
-                                logger.warning(f"MinerU image file not found (with prefix matching): {ref_img}, skipping...")
-                        elif ref_img.startswith('/files/'):
-                            # 通用 /files/ 路径（materials、项目文件等），转换为文件系统路径
-                            upload_folder = get_config().UPLOAD_FOLDER
-                            upload_folder_real = os.path.realpath(upload_folder)
-                            relative_path = ref_img[len('/files/'):].lstrip('/\\')
-                            local_path = os.path.realpath(os.path.join(upload_folder, relative_path))
-                            try:
-                                is_inside_upload_folder = (
-                                    os.path.commonpath([local_path, upload_folder_real]) == upload_folder_real
-                                )
-                            except ValueError:
-                                is_inside_upload_folder = False
-                            if not is_inside_upload_folder:
-                                logger.warning(f"Path traversal attempt blocked: {ref_img}, skipping...")
-                            elif os.path.isfile(local_path):
-                                opened = Image.open(local_path)
-                                ref_images.append(opened)
-                                owned_images.append(opened)
-                                logger.debug(f"Loaded image from local path: {local_path}")
-                            else:
-                                logger.warning(f"Local file not found or not a file: {local_path} (from {ref_img}), skipping...")
-                        else:
-                            logger.warning(f"Invalid image reference: {ref_img}, skipping...")
-
-            logger.debug(f"Calling image provider for generation with {len(ref_images)} reference images...")
-            logger.debug(f"Enable image reasoning/thinking: {self.enable_image_reasoning}, budget: {self._get_image_thinking_budget()}")
-
             try:
+                # 添加主参考图片（如果提供了路径）
+                if ref_image_path:
+                    if not os.path.exists(ref_image_path):
+                        raise FileNotFoundError(f"Reference image not found: {ref_image_path}")
+                    main_ref_image = Image.open(ref_image_path)
+                    ref_images.append(main_ref_image)
+                    owned_images.append(main_ref_image)
+
+                # 可选上下文（如编辑时的项目模板）：失败只 skip，不能顶住素材硬失败。
+                if context_ref_images:
+                    for ref_img in context_ref_images:
+                        opened, owned = self._open_additional_ref_image(ref_img)
+                        if opened is None:
+                            continue
+                        ref_images.append(opened)
+                        if owned:
+                            owned_images.append(opened)
+
+                # 添加额外的参考图片（素材等）。请求了素材却一个都加载不到时硬失败，
+                # 避免 prompt 声称使用了素材而 provider 实际只拿到模板/空列表。
+                additional_loaded = 0
+                failed_additional_refs: List[str] = []
+                if additional_ref_images:
+                    for ref_img in additional_ref_images:
+                        opened, owned = self._open_additional_ref_image(ref_img)
+                        if opened is None:
+                            failed_additional_refs.append(str(ref_img))
+                            continue
+                        ref_images.append(opened)
+                        additional_loaded += 1
+                        if owned:
+                            owned_images.append(opened)
+
+                    if additional_loaded == 0:
+                        raise FileNotFoundError(
+                            self.format_material_load_error(failed_additional_refs)
+                        )
+
+                logger.debug(
+                    f"Calling image provider for generation with {len(ref_images)} reference images..."
+                )
+                logger.debug(
+                    f"Enable image reasoning/thinking: {self.enable_image_reasoning}, "
+                    f"budget: {self._get_image_thinking_budget()}"
+                )
+
                 # 使用 image_provider 生成图片
                 # 根据 enable_image_reasoning 配置控制图像生成的思考模式
                 return self.image_provider.generate_image(
@@ -1208,6 +1339,8 @@ class AIService:
                     thinking_budget=self._get_image_thinking_budget()
                 )
             finally:
+                # Close owned handles even when material hard-fail raises before provider call
+                # (Windows may otherwise keep the current/template files locked).
                 for img in owned_images:
                     try:
                         img.close()
@@ -1224,6 +1357,7 @@ class AIService:
                   aspect_ratio: str = "16:9", resolution: str = "2K",
                   original_description: str = None,
                   additional_ref_images: Optional[List[Union[str, Image.Image]]] = None,
+                  template_image_path: Optional[str] = None,
                   mask_image: Optional[Image.Image] = None) -> Optional[Image.Image]:
         """
         Edit existing image with natural language instruction
@@ -1236,7 +1370,8 @@ class AIService:
             resolution: Image resolution
             original_description: Original page description to include in prompt
             mask_image: 原生编辑的 RGBA 掩码，透明区域允许编辑；尺寸须与原图一致
-            additional_ref_images: 额外的参考图片列表，可以是本地路径、URL 或 PIL Image 对象
+            additional_ref_images: 素材参考图（硬失败语义，与 generate_image 一致）
+            template_image_path: 可选项目模板；与素材分开，避免模板顶住素材全失败
         
         Returns:
             PIL Image object or None if failed
@@ -1247,12 +1382,20 @@ class AIService:
             original_description=original_description
         )
         if mask_image is not None:
-            if additional_ref_images:
+            if additional_ref_images or template_image_path:
                 raise ValueError("Masked editing accepts one source image")
             with Image.open(current_image_path) as source:
                 return self.image_provider.edit_image_with_mask(
                     edit_instruction, source, mask_image, aspect_ratio, resolution)
-        return self.generate_image(edit_instruction, current_image_path, aspect_ratio, resolution, additional_ref_images)
+        context_refs = [template_image_path] if template_image_path else None
+        return self.generate_image(
+            edit_instruction,
+            current_image_path,
+            aspect_ratio,
+            resolution,
+            additional_ref_images,
+            context_ref_images=context_refs,
+        )
     
     def parse_description_to_outline(self, project_context: ProjectContext, language='zh') -> List[Dict]:
         """

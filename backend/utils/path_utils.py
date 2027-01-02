@@ -23,10 +23,20 @@ def _default_project_root() -> Path:
     return backend_dir.parent
 
 
-def _resolve_mineru_root(
+def resolve_upload_folder(
+    upload_folder: Optional[Union[os.PathLike, str]] = None,
     project_root: Optional[Path] = None,
-    upload_folder: Optional[Union[os.PathLike, str]] = None
 ) -> Path:
+    """
+    Resolve the runtime upload root used for /files/... paths.
+
+    Priority:
+      1. Explicit upload_folder argument
+      2. project_root/uploads when project_root is provided without upload_folder
+      3. Flask current_app.config['UPLOAD_FOLDER'] (desktop / app runtime)
+      4. UPLOAD_FOLDER environment variable
+      5. <repo>/uploads
+    """
     if upload_folder is not None:
         upload_root = Path(upload_folder)
     elif project_root is not None:
@@ -61,7 +71,14 @@ def _resolve_mineru_root(
         except ValueError as exc:
             raise ValueError("Relative UPLOAD_FOLDER must stay within the project root") from exc
 
-    return upload_root.resolve() / 'mineru_files'
+    return upload_root.resolve()
+
+
+def _resolve_mineru_root(
+    project_root: Optional[Path] = None,
+    upload_folder: Optional[Union[os.PathLike, str]] = None
+) -> Path:
+    return resolve_upload_folder(upload_folder, project_root) / 'mineru_files'
 
 
 def convert_mineru_path_to_local(
