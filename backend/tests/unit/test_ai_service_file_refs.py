@@ -387,3 +387,45 @@ def test_edit_image_keeps_template_off_material_hard_fail_channel(
         )
 
     assert image_provider.calls == 0
+
+
+def test_resolve_additional_ref_images_defers_remote_when_include_remote_false(
+    monkeypatch, tmp_path
+):
+    """Request precheck must not download http(s) refs (CLI timeout bound)."""
+    upload_dir = tmp_path / "uploads"
+    _save_image(upload_dir / "materials" / "ok.png")
+    _use_upload_dir(monkeypatch, upload_dir)
+    service = _service(FakeImageProvider())
+
+    download_calls = []
+
+    def boom(url):
+        download_calls.append(url)
+        raise AssertionError(f"precheck must not download remotes: {url}")
+
+    monkeypatch.setattr(AIService, "download_image_from_url", staticmethod(boom))
+
+    remote_a = "https://slow.example/a.png"
+    remote_b = "http://slow.example/b.png"
+    available, failed = service.resolve_additional_ref_images(
+        [
+            remote_a,
+            "/files/materials/missing.png",
+            remote_b,
+            "/files/materials/ok.png",
+        ],
+        include_remote=False,
+    )
+
+    assert available == [remote_a, remote_b, "/files/materials/ok.png"]
+    assert failed == ["/files/materials/missing.png"]
+    assert download_calls == []
+
+    available_remote_only, failed_remote_only = service.resolve_additional_ref_images(
+        [remote_a, remote_b],
+        include_remote=False,
+    )
+    assert available_remote_only == [remote_a, remote_b]
+    assert failed_remote_only == []
+    assert download_calls == []

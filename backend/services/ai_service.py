@@ -491,18 +491,40 @@ class AIService:
     def resolve_additional_ref_images(
         self,
         additional_ref_images: Optional[List[Union[str, Image.Image]]] = None,
+        *,
+        include_remote: bool = True,
     ) -> Tuple[List[Union[str, Image.Image]], List[str]]:
         """
         Probe which additional refs can actually be loaded.
 
+        Args:
+            additional_ref_images: refs to probe (paths, /files/..., URLs, or Images)
+            include_remote: when False, http(s) refs are deferred as available without
+                downloading. Use this on request-path prechecks so sequential 30s URL
+                timeouts cannot stall past the CLI/client request timeout before a
+                task id is returned; workers should keep the default True and
+                revalidate remotes themselves.
+
         Returns:
             (available_refs, failed_refs): available keeps the original entries that
-            load successfully; failed_refs are string forms of entries that did not.
+            load successfully (or deferred remotes when include_remote is False);
+            failed_refs are string forms of entries that did not.
             Images opened only for probing are closed immediately.
         """
         available: List[Union[str, Image.Image]] = []
         failed: List[str] = []
         for ref_img in additional_ref_images or []:
+            if (
+                not include_remote
+                and isinstance(ref_img, str)
+                and (
+                    ref_img.startswith('http://')
+                    or ref_img.startswith('https://')
+                )
+            ):
+                # Request precheck: do not download; worker re-probes remotes.
+                available.append(ref_img)
+                continue
             opened, owned = self._open_additional_ref_image(ref_img)
             if opened is None:
                 failed.append(str(ref_img))

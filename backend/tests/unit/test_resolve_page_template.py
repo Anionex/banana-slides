@@ -11,7 +11,12 @@ def stub_submit_task(monkeypatch):
     calls = []
 
     def _record(task_id, func, *args, **kwargs):
-        calls.append({'task_id': task_id, 'func': func.__name__})
+        calls.append({
+            'task_id': task_id,
+            'func': func.__name__,
+            'args': args,
+            'kwargs': kwargs,
+        })
 
     from services import task_manager as tm
     monkeypatch.setattr(tm.task_manager, 'submit_task', _record)
@@ -833,3 +838,99 @@ def test_edit_page_image_task_fails_when_materials_unloadable_with_template(
         assert os.path.isfile(
             os.path.join(app.config['UPLOAD_FOLDER'], page.generated_image_path)
         )
+
+
+def test_edit_page_precheck_defers_remote_materials_without_download(
+        client, stub_submit_task, monkeypatch, app):
+    """Remote refs must not be downloaded on edit precheck (worker revalidates)."""
+    from controllers import page_controller
+    from services.ai_service import AIService
+
+    project_id = _style_only_project(client, app)
+    page_id = _page_ready_for_edit(client, app, project_id)
+
+    download_calls = []
+
+    def boom(url):
+        download_calls.append(url)
+        raise AssertionError(f'edit precheck must not download: {url}')
+
+    monkeypatch.setattr(page_controller, 'get_ai_service', _material_probe_ai)
+    monkeypatch.setattr(AIService, 'download_image_from_url', staticmethod(boom))
+
+    submitted_before = len(stub_submit_task)
+    response = client.post(
+        f'/api/projects/{project_id}/pages/{page_id}/edit/image',
+        json={
+            'edit_instruction': 'make it brighter',
+            'context_images': {
+                'use_template': False,
+                'desc_image_urls': [
+                    'https://slow.example/a.png',
+                    'https://slow.example/b.png',
+                    'https://slow.example/c.png',
+                    '/files/materials/missing.png',
+                ],
+            },
+        },
+    )
+
+    assert response.status_code == 202, response.get_json()
+    assert 'task_id' in response.get_json()['data']
+    assert len(stub_submit_task) == submitted_before + 1
+    assert download_calls == []
+    # Deferred remotes remain in the material list handed to the worker.
+    # submit_task(task_id, func, project_id, page_id, instruction, ai, files,
+    #             aspect, resolution, original_description, template, materials, ...)
+    material_refs = stub_submit_task[-1]['args'][9]
+    assert material_refs == [
+        'https://slow.example/a.png',
+        'https://slow.example/b.png',
+        'https://slow.example/c.png',
+    ]
+
+
+def test_single_page_precheck_defers_remote_materials_without_download(
+        client, stub_submit_task, monkeypatch, app):
+    """Single-page generate precheck must defer http(s) refs to the worker."""
+    from controllers import page_controller
+    from services.ai_service import AIService
+
+    project_id = _style_only_project(client, app)
+    page_resp = client.post(
+        f'/api/projects/{project_id}/pages',
+        json={
+            'order_index': 0,
+            'outline_content': {'title': 'remote materials', 'points': []},
+            'description_content': {
+                'text': 'page copy',
+                'extra_fields': {
+                    '配图与素材': (
+                        '![a](https://slow.example/a.png) '
+                        '![b](https://slow.example/b.png) '
+                        '![gone](/files/materials/missing.png)'
+                    ),
+                },
+            },
+        },
+    )
+    page_id = page_resp.get_json()['data']['page_id']
+
+    download_calls = []
+
+    def boom(url):
+        download_calls.append(url)
+        raise AssertionError(f'single-page precheck must not download: {url}')
+
+    monkeypatch.setattr(page_controller, 'get_ai_service', _material_probe_ai)
+    monkeypatch.setattr(AIService, 'download_image_from_url', staticmethod(boom))
+
+    submitted_before = len(stub_submit_task)
+    response = client.post(
+        f'/api/projects/{project_id}/pages/{page_id}/generate/image',
+        json={'force_regenerate': True, 'use_template': False},
+    )
+
+    assert response.status_code == 202, response.get_json()
+    assert len(stub_submit_task) == submitted_before + 1
+    assert download_calls == []

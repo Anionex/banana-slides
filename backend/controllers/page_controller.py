@@ -548,13 +548,16 @@ def generate_page_image(project_id, page_id):
         )
         
         # 预检查描述中的素材引用：全部无法加载时不要提交“假成功”任务。
+        # 仅探测本地/files 引用；http(s) 留给 worker（已会再校验），避免串行
+        # URL 下载拖过 CLI/客户端请求超时后仍无 task_id。
         # has_material_images 仍由 worker 根据实际加载结果设置进 prompt。
         if material_scan_text:
             image_urls = ai_service.extract_image_urls_from_markdown(material_scan_text)
             if image_urls:
                 logger.info(f"Found {len(image_urls)} image(s) in page {page_id} description")
                 available_refs, failed_refs = ai_service.resolve_additional_ref_images(
-                    image_urls
+                    image_urls,
+                    include_remote=False,
                 )
                 if not available_refs:
                     return bad_request(
@@ -739,8 +742,12 @@ def edit_page_image(project_id, page_id):
                     raise e
 
             if material_ref_images:
+                # Fast local-only precheck; defer http(s) downloads to the worker
+                # so slow/timed-out remotes cannot block task creation past the
+                # CLI request timeout (worker already re-probes materials).
                 available_refs, failed_refs = ai_service.resolve_additional_ref_images(
-                    material_ref_images
+                    material_ref_images,
+                    include_remote=False,
                 )
                 if not available_refs:
                     if temp_dir and temp_dir.exists():
